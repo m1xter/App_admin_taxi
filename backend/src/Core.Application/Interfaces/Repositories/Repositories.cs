@@ -19,8 +19,12 @@ public interface IVehicleRepository
     /// <summary>Indica si la unidad tiene una asignación de conductor abierta.</summary>
     Task<bool> HasOpenAssignmentAsync(Guid vehicleId, CancellationToken cancellationToken = default);
 
-    /// <summary>Cuenta las cuotas vencidas de la unidad.</summary>
-    Task<int> CountOverdueFeesAsync(Guid vehicleId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Cuenta las cuotas vencidas de la unidad a la fecha local de Venezuela indicada.
+    /// Incluye las ya marcadas como Overdue y las Pending cuya fecha límite ya pasó
+    /// (el vencimiento se deriva en la consulta porque no hay un proceso que las envejezca).
+    /// </summary>
+    Task<int> CountOverdueFeesAsync(Guid vehicleId, DateOnly today, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Acceso a datos de las personas.</summary>
@@ -33,11 +37,15 @@ public interface IPersonRepository
 /// <summary>Acceso a datos de las cuotas.</summary>
 public interface IFeeRepository
 {
-    /// <summary>Lectura paginada de cuotas con filtros opcionales, resuelta en consultas sin N+1.</summary>
+    /// <summary>
+    /// Lectura paginada de cuotas con filtros opcionales, resuelta en consultas sin N+1.
+    /// El estado efectivo (Pending vs Overdue) se deriva con <paramref name="today"/> (fecha local de Venezuela).
+    /// </summary>
     Task<PagedResult<FeeDto>> GetPagedAsync(
         FeeStatus? status,
         Guid? vehicleId,
         int page,
         int pageSize,
+        DateOnly today,
         CancellationToken cancellationToken = default);
 }

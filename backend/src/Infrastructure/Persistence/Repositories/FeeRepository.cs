@@ -14,13 +14,23 @@ public class FeeRepository(ApplicationDbContext context) : IFeeRepository
         Guid? vehicleId,
         int page,
         int pageSize,
+        DateOnly today,
         CancellationToken cancellationToken = default)
     {
         var query = context.Fees.AsNoTracking();
 
         if (status.HasValue)
         {
-            query = query.Where(f => f.Status == status.Value);
+            // El estado efectivo combina el valor persistido con el envejecimiento derivado de la fecha.
+            query = status.Value switch
+            {
+                FeeStatus.Overdue => query.Where(f =>
+                    f.Status == FeeStatus.Overdue
+                    || (f.Status == FeeStatus.Pending && f.DueDate < today)),
+                FeeStatus.Pending => query.Where(f =>
+                    f.Status == FeeStatus.Pending && f.DueDate >= today),
+                _ => query.Where(f => f.Status == status.Value)
+            };
         }
 
         if (vehicleId.HasValue)
@@ -32,6 +42,7 @@ public class FeeRepository(ApplicationDbContext context) : IFeeRepository
 
         // Orden estable (fecha límite y luego Id) para que la paginación no repita ni omita filas.
         // La proyección resuelve la placa y el responsable con JOIN, evitando el problema N+1.
+        // Status del DTO: Pending vencida se expone como Overdue aunque aún no se haya persistido el envejecimiento.
         var items = await query
             .OrderBy(f => f.DueDate)
             .ThenBy(f => f.Id)
@@ -47,7 +58,9 @@ public class FeeRepository(ApplicationDbContext context) : IFeeRepository
                 f.Period,
                 f.ExpectedAmountUsd,
                 f.DueDate,
-                f.Status,
+                f.Status == FeeStatus.Pending && f.DueDate < today
+                    ? FeeStatus.Overdue
+                    : f.Status,
                 f.ReceiptNumber))
             .ToListAsync(cancellationToken);
 

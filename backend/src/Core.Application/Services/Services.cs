@@ -1,4 +1,5 @@
 using Core.Application.DTOs;
+using Core.Domain.Common;
 using Core.Application.Interfaces;
 using Core.Application.Interfaces.Repositories;
 using Core.Domain.Enums;
@@ -38,7 +39,8 @@ public class VehicleService(
             && await vehicleRepository.HasOpenAssignmentAsync(id, cancellationToken);
 
         var overdueFees = vehicle.OperationalStatus == OperationalStatus.Suspended && status == OperationalStatus.Active
-            ? await vehicleRepository.CountOverdueFeesAsync(id, cancellationToken)
+            ? await vehicleRepository.CountOverdueFeesAsync(
+                id, VenezuelaDate.Today(dateTimeProvider.UtcNow), cancellationToken)
             : 0;
 
         vehicle.ChangeStatus(status, reason, dateTimeProvider.UtcNow, hasOpenAssignment, overdueFees);
@@ -56,7 +58,7 @@ public class PersonService(IPersonRepository personRepository) : IPersonService
 }
 
 /// <summary>Casos de uso de las cuotas.</summary>
-public class FeeService(IFeeRepository feeRepository) : IFeeService
+public class FeeService(IFeeRepository feeRepository, IDateTimeProvider dateTimeProvider) : IFeeService
 {
     // Tope de registros por página para evitar consultas excesivamente grandes.
     private const int MaxPageSize = 50;
@@ -73,6 +75,7 @@ public class FeeService(IFeeRepository feeRepository) : IFeeService
             vehicleId,
             Math.Max(page, 1),
             Math.Clamp(pageSize, 1, MaxPageSize),
+            VenezuelaDate.Today(dateTimeProvider.UtcNow),
             cancellationToken);
 }
 

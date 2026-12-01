@@ -62,6 +62,15 @@ public class VehicleRepository(ApplicationDbContext context) : IVehicleRepositor
         context.VehicleAssignments.AnyAsync(a => a.VehicleId == vehicleId && a.EndDateUtc == null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<int> CountOverdueFeesAsync(Guid vehicleId, CancellationToken cancellationToken = default) =>
-        context.Fees.CountAsync(f => f.VehicleId == vehicleId && f.Status == FeeStatus.Overdue, cancellationToken);
+    public Task<int> CountOverdueFeesAsync(
+        Guid vehicleId,
+        DateOnly today,
+        CancellationToken cancellationToken = default) =>
+        // El vencimiento se deriva: Pending con DueDate < hoy cuenta igual que Overdue persistido.
+        // Sin esto, una unidad con más de dos cuotas impagas ya vencidas podría reactivarse.
+        context.Fees.CountAsync(
+            f => f.VehicleId == vehicleId
+                 && (f.Status == FeeStatus.Overdue
+                     || (f.Status == FeeStatus.Pending && f.DueDate < today)),
+            cancellationToken);
 }

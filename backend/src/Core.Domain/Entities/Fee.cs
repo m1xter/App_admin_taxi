@@ -127,7 +127,11 @@ public class Fee : BaseEntity
         return Create(vehicle, responsible, concept, reason.Trim(), period, expectedAmountUsd, dueDate, nowUtc);
     }
 
-    /// <summary>Marca la cuota como vencida si estaba pendiente y ya superó su fecha límite.</summary>
+    /// <summary>
+    /// Persiste el envejecimiento: marca la cuota como vencida si estaba pendiente y ya superó su fecha límite.
+    /// Las lecturas (listados y conteo de morosidad) no dependen de este método: derivan el vencimiento
+    /// con la fecha local de Venezuela. Queda disponible para un proceso o para flujos que sí quieran persistirlo.
+    /// </summary>
     public void MarkOverdueIfDue(DateOnly today)
     {
         if (Status == FeeStatus.Pending && today > DueDate)
