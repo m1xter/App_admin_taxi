@@ -15,8 +15,8 @@ export function StatusOverview({ health }: StatusOverviewProps) {
         detail={health?.framework ?? "No response"}
       />
       <StatusCard
-        label="Supabase via API"
-        value={health?.supabase ?? "unknown"}
+        label="Database via API"
+        value={health?.database ?? "unknown"}
         detail={health?.service ?? "TaxiAdmin.Api"}
       />
     </StatusOverviewRoot>

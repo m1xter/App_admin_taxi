@@ -62,47 +62,12 @@ echo
 echo "==> Linking project ${PROJECT_REF}..."
 supabase link --project-ref "$PROJECT_REF"
 
-echo
-echo "==> Pushing migrations..."
-supabase db push
+DATABASE_CONNECTION_STRING="Host=db.${PROJECT_REF}.supabase.co;Port=5432;Database=postgres;Username=postgres;Password=${DB_PASSWORD};SSL Mode=Require"
 
-echo
-echo "==> Fetching API keys..."
-API_KEYS_JSON="$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json 2>/dev/null || true)"
-
-SERVICE_ROLE_KEY="$(echo "$API_KEYS_JSON" | python3 -c '
-import json,sys
-data=json.load(sys.stdin)
-for item in data:
-  name=(item.get("name") or item.get("id") or "").lower()
-  if "service" in name:
-    print(item.get("api_key") or item.get("key") or "")
-    break
-' 2>/dev/null || true)"
-
-ANON_KEY="$(echo "$API_KEYS_JSON" | python3 -c '
-import json,sys
-data=json.load(sys.stdin)
-for item in data:
-  name=(item.get("name") or item.get("id") or "").lower()
-  if "anon" in name:
-    print(item.get("api_key") or item.get("key") or "")
-    break
-' 2>/dev/null || true)"
-
-SUPABASE_URL="https://${PROJECT_REF}.supabase.co"
-
-if [[ -z "$SERVICE_ROLE_KEY" ]]; then
-  echo "Could not parse service role key automatically."
-  echo "Copy it from: https://supabase.com/dashboard/project/${PROJECT_REF}/settings/api"
-  read -r -p "Paste SERVICE_ROLE_KEY: " SERVICE_ROLE_KEY
-fi
-
-cat > "$ENV_FILE" <<EOF
-# Supabase — backend only (auto-filled by scripts/setup-supabase.sh)
-SUPABASE_URL=${SUPABASE_URL}
-SUPABASE_KEY=${SERVICE_ROLE_KEY}
-SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY}
+cat > "$ENV_FILE" <<ENVEOF
+# Database — Supabase Postgres used by EF Core (auto-filled by scripts/setup-supabase.sh)
+DATABASE_CONNECTION_STRING=${DATABASE_CONNECTION_STRING}
+APPLY_MIGRATIONS_ON_STARTUP=false
 
 # Frontend — talks only to the .NET API
 NEXT_PUBLIC_API_URL=http://localhost:8080
@@ -111,16 +76,17 @@ NEXT_PUBLIC_API_URL=http://localhost:8080
 API_PORT=8080
 FRONTEND_PORT=3000
 FRONTEND_ORIGIN=http://localhost:3000
-EOF
+ENVEOF
 
 echo
 echo "==> Wrote ${ENV_FILE}"
-echo "    SUPABASE_URL=${SUPABASE_URL}"
-if [[ -n "$ANON_KEY" ]]; then
-  echo "    (anon key available; not needed by Next in this architecture)"
-fi
+echo "    Database host: db.${PROJECT_REF}.supabase.co"
 echo
 echo "Next steps:"
-echo "  1. Optional seeds: open SQL Editor and run supabase/seed.sql"
+echo "  1. Apply EF Core migrations and seed data:"
+echo "       cd backend && dotnet tool restore"
+echo "       ConnectionStrings__DefaultConnection=\"\$DATABASE_CONNECTION_STRING\" \\"
+echo "         dotnet ef database update -p src/TaxiAdmin.Infrastructure -s src/TaxiAdmin.Api"
+echo "     (or set APPLY_MIGRATIONS_ON_STARTUP=true in .env)"
 echo "  2. docker compose up --build"
 echo "  3. Open http://localhost:3000"

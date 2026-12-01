@@ -21,7 +21,7 @@ public class HealthService : IHealthService
             Status: "ok",
             Service: "TaxiAdmin.Api",
             Framework: ".NET 10",
-            Supabase: isConnected ? "connected" : "not_configured",
+            Database: isConnected ? "connected" : "unavailable",
             Timestamp: DateTime.UtcNow);
     }
 }

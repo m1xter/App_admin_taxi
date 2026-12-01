@@ -1,37 +1,49 @@
-using TaxiAdmin.Application.Common.Exceptions;
 using TaxiAdmin.Application.DTOs;
 using TaxiAdmin.Application.Interfaces;
-using TaxiAdmin.Domain.Interfaces;
+using TaxiAdmin.Application.Interfaces.Repositories;
+using TaxiAdmin.Domain.Enums;
 
 namespace TaxiAdmin.Application.Services;
 
 public class TaxiService : ITaxiService
 {
-    private readonly ITaxiRepository _taxiRepository;
-    private readonly IConnectionChecker _connectionChecker;
+    private const int RecentTripsCount = 5;
 
-    public TaxiService(ITaxiRepository taxiRepository, IConnectionChecker connectionChecker)
+    private readonly ITaxiRepository _taxiRepository;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public TaxiService(ITaxiRepository taxiRepository, IUnitOfWork unitOfWork)
     {
         _taxiRepository = taxiRepository;
-        _connectionChecker = connectionChecker;
+        _unitOfWork = unitOfWork;
     }
 
-    public async Task<IReadOnlyList<TaxiDto>> GetAllAsync(CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<TaxiDto>> GetAllAsync(TaxiStatus? status, CancellationToken cancellationToken = default) =>
+        _taxiRepository.GetAllAsync(status, cancellationToken);
+
+    public Task<TaxiDetailDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        _taxiRepository.GetDetailAsync(id, RecentTripsCount, cancellationToken);
+
+    public async Task<bool> UpdateStatusAsync(Guid id, TaxiStatus status, CancellationToken cancellationToken = default)
     {
-        if (!await _connectionChecker.IsAvailableAsync(cancellationToken))
+        var taxi = await _taxiRepository.GetForUpdateAsync(id, cancellationToken);
+        if (taxi is null)
         {
-            throw new InfrastructureUnavailableException("Supabase is not configured");
+            return false;
         }
 
-        var taxis = await _taxiRepository.GetAllAsync(cancellationToken);
+        if (status == TaxiStatus.Offline)
+        {
+            await _taxiRepository.LoadActiveTripsAsync(taxi, cancellationToken);
 
-        return taxis
-            .Select(taxi => new TaxiDto(
-                taxi.Id,
-                taxi.Plate,
-                taxi.DriverName,
-                taxi.Status.ToString().ToLowerInvariant(),
-                taxi.CreatedAt))
-            .ToList();
+            foreach (var trip in taxi.Trips)
+            {
+                trip.Status = TripStatus.Cancelled;
+            }
+        }
+
+        taxi.Status = status;
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return true;
     }
 }

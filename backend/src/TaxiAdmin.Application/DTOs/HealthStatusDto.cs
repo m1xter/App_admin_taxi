@@ -4,6 +4,6 @@ public record HealthStatusDto(
     string Status,
     string Service,
     string Framework,
-    string Supabase,
+    string Database,
     DateTime Timestamp
 );

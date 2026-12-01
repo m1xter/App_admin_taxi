@@ -4,15 +4,19 @@ export type HealthResponse = {
   status: string;
   service: string;
   framework: string;
-  supabase: string;
+  database: string;
   timestamp: string;
 };
 
 export type Taxi = {
   id: string;
   plate: string;
-  driverName: string;
+  brand: string;
+  model: string;
+  year: number;
   status: string;
+  driverId: string | null;
+  driverName: string | null;
   createdAt: string;
 };
 

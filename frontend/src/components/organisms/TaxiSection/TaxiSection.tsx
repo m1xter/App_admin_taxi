@@ -27,13 +27,13 @@ export function TaxiSection({ taxis, ok }: TaxiSectionProps) {
       {!ok ? (
         <EmptyState>
           Could not load taxis from the API. Check that the .NET service is
-          running and Supabase is configured on the backend.
+          running and the database connection is configured on the backend.
         </EmptyState>
       ) : taxis.length === 0 ? (
         <EmptyState>
-          No taxis yet. Create the table in Supabase with
-          <InlineCode>supabase/schema.sql</InlineCode>
-          and set backend credentials in <InlineCode>.env</InlineCode>.
+          No taxis yet. Apply the EF Core migrations with
+          <InlineCode>dotnet ef database update</InlineCode>
+          and set the connection string in <InlineCode>.env</InlineCode>.
         </EmptyState>
       ) : (
         <TableShell>
@@ -49,7 +49,7 @@ export function TaxiSection({ taxis, ok }: TaxiSectionProps) {
               {taxis.map((taxi) => (
                 <TableRow key={taxi.id}>
                   <TableCellStrong>{taxi.plate}</TableCellStrong>
-                  <TableCell>{taxi.driverName}</TableCell>
+                  <TableCell>{taxi.driverName ?? "Unassigned"}</TableCell>
                   <TableCellCapitalize>{taxi.status}</TableCellCapitalize>
                 </TableRow>
               ))}

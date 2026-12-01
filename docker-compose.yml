@@ -9,8 +9,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
-      Supabase__Url: ${SUPABASE_URL}
-      Supabase__Key: ${SUPABASE_SERVICE_ROLE_KEY:-${SUPABASE_KEY}}
+      ConnectionStrings__DefaultConnection: ${DATABASE_CONNECTION_STRING}
+      Database__ApplyMigrationsOnStartup: ${APPLY_MIGRATIONS_ON_STARTUP:-false}
       Cors__Origins__0: ${FRONTEND_ORIGIN:-http://localhost:3000}
     restart: unless-stopped
     healthcheck:

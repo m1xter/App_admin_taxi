@@ -1,38 +1,50 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TaxiAdmin.Application.Interfaces;
+using TaxiAdmin.Application.Interfaces.Repositories;
 using TaxiAdmin.Domain.Interfaces;
-using TaxiAdmin.Infrastructure.Configuration;
 using TaxiAdmin.Infrastructure.Persistence;
+using TaxiAdmin.Infrastructure.Persistence.Repositories;
 
 namespace TaxiAdmin.Infrastructure.DependencyInjection;
 
 public static class InfrastructureServiceCollectionExtensions
 {
+    private const string ConnectionStringName = "DefaultConnection";
+
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        services.Configure<SupabaseOptions>(options =>
+        var connectionString = configuration.GetConnectionString(ConnectionStringName);
+        if (string.IsNullOrWhiteSpace(connectionString))
         {
-            configuration.GetSection(SupabaseOptions.SectionName).Bind(options);
+            throw new InvalidOperationException(
+                $"Connection string '{ConnectionStringName}' is not configured. " +
+                $"Set 'ConnectionStrings:{ConnectionStringName}' or the 'ConnectionStrings__{ConnectionStringName}' environment variable.");
+        }
 
-            if (string.IsNullOrWhiteSpace(options.Url))
+        services.AddDbContext<TaxiAdminDbContext>(options =>
+            options.UseNpgsql(connectionString, npgsql =>
             {
-                options.Url = Environment.GetEnvironmentVariable("SUPABASE_URL") ?? string.Empty;
-            }
+                npgsql.MigrationsAssembly(typeof(TaxiAdminDbContext).Assembly.FullName);
+                npgsql.EnableRetryOnFailure(maxRetryCount: 3);
+            }));
 
-            if (string.IsNullOrWhiteSpace(options.Key))
-            {
-                options.Key = Environment.GetEnvironmentVariable("SUPABASE_SERVICE_ROLE_KEY")
-                    ?? Environment.GetEnvironmentVariable("SUPABASE_KEY")
-                    ?? string.Empty;
-            }
-        });
-
-        services.AddSingleton<SupabaseClientFactory>();
-        services.AddScoped<ITaxiRepository, SupabaseTaxiRepository>();
-        services.AddScoped<IConnectionChecker, SupabaseConnectionChecker>();
+        services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<TaxiAdminDbContext>());
+        services.AddScoped<ITaxiRepository, TaxiRepository>();
+        services.AddScoped<IDriverRepository, DriverRepository>();
+        services.AddScoped<ITripRepository, TripRepository>();
+        services.AddScoped<IConnectionChecker, DatabaseConnectionChecker>();
 
         return services;
+    }
+
+    public static async Task MigrateDatabaseAsync(this IServiceProvider serviceProvider, CancellationToken cancellationToken = default)
+    {
+        await using var scope = serviceProvider.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<TaxiAdminDbContext>();
+        await context.Database.MigrateAsync(cancellationToken);
     }
 }
