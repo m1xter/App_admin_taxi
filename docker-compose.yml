@@ -1,4 +1,25 @@
+# Servicios de la plataforma: base de datos, API y frontend.
 services:
+  # PostgreSQL 15 con healthcheck: la API espera a que esté lista antes de arrancar.
+  db:
+    image: postgres:15-alpine
+    container_name: taxi-admin-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-taxiadmin}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-taxiadmin}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # API .NET 10. Aplica migraciones y datos iniciales al arrancar si APPLY_MIGRATIONS_ON_STARTUP es true.
   api:
     build:
       context: ./backend
@@ -9,9 +30,12 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__DefaultConnection: ${DATABASE_CONNECTION_STRING}
-      Database__ApplyMigrationsOnStartup: ${APPLY_MIGRATIONS_ON_STARTUP:-false}
+      ConnectionStrings__DefaultConnection: ${DATABASE_CONNECTION_STRING:-Host=db;Port=5432;Database=taxiadmin;Username=postgres;Password=postgres}
+      Database__ApplyMigrationsOnStartup: ${APPLY_MIGRATIONS_ON_STARTUP:-true}
       Cors__Origins__0: ${FRONTEND_ORIGIN:-http://localhost:3000}
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/health || exit 1"]
@@ -20,6 +44,7 @@ services:
       retries: 3
       start_period: 20s
 
+  # Frontend. Solo se comunica con la API, nunca con la base de datos.
   frontend:
     build:
       context: ./frontend
@@ -35,3 +60,7 @@ services:
       api:
         condition: service_started
     restart: unless-stopped
+
+# Volumen persistente de los datos de PostgreSQL.
+volumes:
+  pgdata:

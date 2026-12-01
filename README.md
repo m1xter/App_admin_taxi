@@ -1,97 +1,55 @@
-# Taxi Admin App
+# Taxi Admin App — Frontera / RUTA Lines
 
-Taxi fleet administration with a **.NET 10 API** (EF Core 10 + PostgreSQL), **Next.js + Tailwind CSS** (`tailwind-styled-components`), and **Supabase Postgres**, orchestrated with Docker Compose.
+Fleet, partner and driver management, multi-currency fee collection and financial control for a taxi line.  
+Backend **.NET 10** with Onion Architecture, **EF Core 10** (Code-First, Fluent API) on **PostgreSQL 15**.
+
+> Status: **project foundation** (Phases 1 and 2 of the proposal). JWT/RBAC, FluentValidation, full fee collection, KPIs, the React + Vite frontend and CI/CD are later phases.
 
 ## Structure
 
 ```
-backend/
-  dotnet-tools.json            Local tools (dotnet-ef)
-  src/
-    TaxiAdmin.Domain/          Entities (Driver, Taxi, Trip), enums, ports
-    TaxiAdmin.Application/     Use cases, DTOs, repository interfaces, unit of work
-    TaxiAdmin.Infrastructure/  EF Core persistence
-      Persistence/
-        TaxiAdminDbContext.cs  DbContext (also the IUnitOfWork implementation)
-        Configurations/        Fluent API, one IEntityTypeConfiguration<T> per entity
-        Seed/                  Deterministic HasData seed
-        Migrations/            EF Core migrations
-        Repositories/          LINQ repositories (AsNoTracking, DTO projections, Include, explicit loading)
-    TaxiAdmin.Api/             Controllers / Presentation
-frontend/                      Next.js + Tailwind Atomic Design
-supabase/                      Local Supabase CLI config (Postgres on port 54322)
-scripts/setup-supabase.sh      Create/link cloud project + fill .env
-docker-compose.yml
-.env.example
+backend/src/
+  Core.Domain/          BaseEntity, enums, entities with business rules, ConversionMonetaria (no dependencies)
+  Core.Application/     Services, DTOs, repository interfaces, IUnitOfWork, IDateTimeProvider
+  Infrastructure/       ApplicationDbContext, Fluent API configurations, seeding, migrations, repositories
+  Presentation.API/     Controllers (no try-catch), ExceptionMiddleware (RFC 7807), DI registration
+frontend/               Next.js placeholder (to be replaced by React + Vite in Phase 4)
+docker-compose.yml      PostgreSQL 15 (healthcheck) + API + frontend
 ```
 
-Clean Architecture (dependencies point inward):
+Dependencies point inward:
 
-`Api → Application → Domain`  
-`Infrastructure → Application, Domain` (implements Application ports)
+`Presentation.API → Core.Application → Core.Domain`  
+`Infrastructure → Core.Application, Core.Domain`
 
-## Data model
+## Domain model
 
-| Table     | Key relations                                                  |
-|-----------|----------------------------------------------------------------|
-| `drivers` | Unique `license_number`                                        |
-| `taxis`   | Unique `plate`; `driver_id → drivers` (optional, `SET NULL`)   |
-| `trips`   | `taxi_id → taxis`, `driver_id → drivers` (both `RESTRICT`)     |
+| Entity              | Highlights                                                                                          |
+|---------------------|-----------------------------------------------------------------------------------------------------|
+| `Person`            | Unique `IdNumber`; license and medical data required for `Driver` / `Both`                          |
+| `Vehicle`           | 4 unique keys; `ChangeStatus()` enforces the state flow and insurance / debt rules                  |
+| `ExchangeRate`      | One rate per day, `NUMERIC(18,4)`                                                                   |
+| `VehicleAssignment` | Filtered unique indexes: one open assignment per vehicle and per driver                             |
+| `Fee`               | `RegisterPayment()` (full payment, VES/USD), `Extend()`, `Cancel()`; unique receipt number          |
+| `OperatingExpense`  | Categorized expenses with applied rate and USD equivalent; `Cancel()`                               |
 
-Enums are stored as strings and guarded by `CHECK` constraints; money and distance use `numeric` with explicit precision.
+All entities inherit `BaseEntity` (`Id` GUID, `CreatedAt`/`UpdatedAt` UTC, `IsDeleted`) with a global `HasQueryFilter(e => !e.IsDeleted)`.  
+Amounts are `NUMERIC(18,2)`, rates `NUMERIC(18,4)`, every FK uses `DeleteBehavior.Restrict`, and physical deletes are blocked in `SaveChangesAsync`.
 
 ## Requirements
 
 - Docker + Docker Compose
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (only for running `dotnet` / `dotnet ef` outside Docker)
 - [pnpm](https://pnpm.io) (frontend)
-- [Supabase CLI](https://supabase.com/docs/guides/cli) (`brew install supabase/tap/supabase`)
-- A [Supabase](https://supabase.com) account
-
-## Database setup
-
-### Cloud Supabase (recommended)
-
-```bash
-supabase login
-./scripts/setup-supabase.sh
-```
-
-The script creates and links the project and writes `DATABASE_CONNECTION_STRING` to `.env`.  
-If your network has no IPv6, replace the host with the **Session pooler** connection string from *Project Settings > Database*.
-
-### Local Supabase
-
-```bash
-supabase start
-```
-
-`appsettings.Development.json` already points to `Host=localhost;Port=54322`.
-
-### Migrations and seeding
-
-Schema and seed data are owned by EF Core:
-
-```bash
-cd backend
-dotnet tool restore
-
-# Apply migrations (creates tables, indexes, constraints and seed data)
-ConnectionStrings__DefaultConnection="<connection string>" \
-  dotnet ef database update -p src/TaxiAdmin.Infrastructure -s src/TaxiAdmin.Api
-
-# Add a new migration after changing the model
-dotnet ef migrations add <Name> -p src/TaxiAdmin.Infrastructure -s src/TaxiAdmin.Api -o Persistence/Migrations
-```
-
-Alternatively set `Database:ApplyMigrationsOnStartup=true` (enabled in Development, `APPLY_MIGRATIONS_ON_STARTUP` in Docker).
 
 ## Run with Docker
 
 ```bash
-cp .env.example .env   # fill DATABASE_CONNECTION_STRING
+cp .env.example .env
 docker compose up --build
 ```
+
+Migrations and seed data are applied on API startup (`APPLY_MIGRATIONS_ON_STARTUP=true`).
 
 | Service   | URL                              |
 |-----------|----------------------------------|
@@ -102,16 +60,35 @@ docker compose up --build
 
 \*Swagger is only available in Development.
 
-## Local development (without Docker)
-
-### API
+## Migrations and seeding
 
 ```bash
-cd backend/src/TaxiAdmin.Api
-dotnet run
+cd backend
+dotnet tool restore
+
+# Apply migrations (schema + seed data)
+dotnet ef database update -p src/Infrastructure -s src/Presentation.API
+
+# Create a migration after changing the model
+dotnet ef migrations add <Name> -p src/Infrastructure -s src/Presentation.API -o Persistence/Migrations
 ```
 
-### Frontend
+The connection string comes from `ConnectionStrings__DefaultConnection` (defaults to `localhost:5432/taxiadmin` in Development).  
+Any PostgreSQL works, including Supabase (see the commented `DATABASE_CONNECTION_STRING` in `.env.example`).
+
+### Supabase security
+
+The `RestrictPublicApiAccess` migration enables Row Level Security (without policies) on every domain table and, when the `anon` / `authenticated` roles exist (Supabase), revokes all their privileges, including default privileges for future tables. It is a no-op on plain PostgreSQL.  
+The API must connect as the table owner (the `postgres` user), which bypasses RLS. Do not use `anon` or `authenticated` credentials.  
+Tables added by later migrations need `ENABLE ROW LEVEL SECURITY` in their own migration.
+
+## Local development (without Docker)
+
+```bash
+docker compose up db -d
+cd backend/src/Presentation.API
+dotnet run
+```
 
 ```bash
 cd frontend
@@ -120,12 +97,17 @@ pnpm install
 pnpm dev
 ```
 
-## Endpoints
+## Endpoints (base)
 
 - `GET /api/health` — API status and database connection
-- `GET /api/taxis?status=available` — taxi list (projection with driver name)
-- `GET /api/taxis/{id}` — taxi detail with driver, stats and recent trips (single query)
-- `PATCH /api/taxis/{id}/status` — update status; `offline` cancels active trips (explicit loading)
-- `GET /api/drivers?onlyActive=true` — drivers with aggregated taxi/trip stats
-- `GET /api/drivers/{id}` — driver with taxis (eager loading)
-- `GET /api/trips?status=completed&page=1&pageSize=20` — paginated trips
+- `GET /api/vehicles?status=active` — vehicles with owner
+- `GET /api/vehicles/{id}`
+- `PATCH /api/vehicles/{id}/status` — `{ "status": "suspended", "reason": "..." }`, validated by domain rules
+- `GET /api/people?role=driver`
+- `GET /api/fees?status=overdue&vehicleId=...&page=1&pageSize=20`
+
+Every error returns `application/problem+json` (RFC 7807) with **Spanish** messages: `400` for business-rule violations (`InvalidOperationException` / `ArgumentException`) and for malformed requests, `404` for `KeyNotFoundException` and unknown routes, `405`/`415` for unsupported methods or content, and `500` with a generic message for anything else. Identifiers and JSON field names stay in English; human-readable messages and sample data are in Spanish.
+
+## Code documentation
+
+All code is documented with XML comments in Spanish (`<summary>`, `<param>`, `<exception>`) plus inline comments explaining non-obvious rules.

@@ -41,7 +41,7 @@ export function TaxiSection({ taxis, ok }: TaxiSectionProps) {
             <TableHead>
               <tr>
                 <TableHeaderCell>Plate</TableHeaderCell>
-                <TableHeaderCell>Driver</TableHeaderCell>
+                <TableHeaderCell>Owner</TableHeaderCell>
                 <TableHeaderCell>Status</TableHeaderCell>
               </tr>
             </TableHead>
@@ -49,7 +49,7 @@ export function TaxiSection({ taxis, ok }: TaxiSectionProps) {
               {taxis.map((taxi) => (
                 <TableRow key={taxi.id}>
                   <TableCellStrong>{taxi.plate}</TableCellStrong>
-                  <TableCell>{taxi.driverName ?? "Unassigned"}</TableCell>
+                  <TableCell>{taxi.ownerName}</TableCell>
                   <TableCellCapitalize>{taxi.status}</TableCellCapitalize>
                 </TableRow>
               ))}

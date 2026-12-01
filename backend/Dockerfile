@@ -1,23 +1,30 @@
+# Etapa de compilación: usa el SDK completo de .NET 10.
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY src/TaxiAdmin.Domain/TaxiAdmin.Domain.csproj src/TaxiAdmin.Domain/
-COPY src/TaxiAdmin.Application/TaxiAdmin.Application.csproj src/TaxiAdmin.Application/
-COPY src/TaxiAdmin.Infrastructure/TaxiAdmin.Infrastructure.csproj src/TaxiAdmin.Infrastructure/
-COPY src/TaxiAdmin.Api/TaxiAdmin.Api.csproj src/TaxiAdmin.Api/
+# Se copian primero solo los .csproj para aprovechar la caché de capas de Docker en el restore.
 
-RUN dotnet restore src/TaxiAdmin.Api/TaxiAdmin.Api.csproj
+COPY src/Core.Domain/Core.Domain.csproj src/Core.Domain/
+COPY src/Core.Application/Core.Application.csproj src/Core.Application/
+COPY src/Infrastructure/Infrastructure.csproj src/Infrastructure/
+COPY src/Presentation.API/Presentation.API.csproj src/Presentation.API/
 
-COPY src/TaxiAdmin.Domain/ src/TaxiAdmin.Domain/
-COPY src/TaxiAdmin.Application/ src/TaxiAdmin.Application/
-COPY src/TaxiAdmin.Infrastructure/ src/TaxiAdmin.Infrastructure/
-COPY src/TaxiAdmin.Api/ src/TaxiAdmin.Api/
+RUN dotnet restore src/Presentation.API/Presentation.API.csproj
 
-RUN dotnet publish src/TaxiAdmin.Api/TaxiAdmin.Api.csproj -c Release -o /app/publish --no-restore
+# Después del restore se copia el código fuente completo.
+COPY src/Core.Domain/ src/Core.Domain/
+COPY src/Core.Application/ src/Core.Application/
+COPY src/Infrastructure/ src/Infrastructure/
+COPY src/Presentation.API/ src/Presentation.API/
 
+# Publica la API en modo Release.
+RUN dotnet publish src/Presentation.API/Presentation.API.csproj -c Release -o /app/publish --no-restore
+
+# Etapa final: imagen de ejecución, más liviana que el SDK.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
+# curl se instala para el healthcheck definido en docker-compose.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends curl \
   && rm -rf /var/lib/apt/lists/*
@@ -28,4 +35,4 @@ ENV ASPNETCORE_ENVIRONMENT=Production
 EXPOSE 8080
 
 COPY --from=build /app/publish .
-ENTRYPOINT ["dotnet", "TaxiAdmin.Api.dll"]
+ENTRYPOINT ["dotnet", "Presentation.API.dll"]

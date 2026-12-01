@@ -13,7 +13,7 @@ export function DashboardTemplate({ children }: DashboardTemplateProps) {
       <PageHeader
         eyebrow="Taxi Admin App"
         title="Admin dashboard"
-        subtitle="Next.js talks only to the .NET 10 API. The API owns the Supabase connection."
+        subtitle="Next.js talks only to the .NET 10 API. The API owns the database connection."
       />
       <DashboardTemplateContent>{children}</DashboardTemplateContent>
     </PageContainer>

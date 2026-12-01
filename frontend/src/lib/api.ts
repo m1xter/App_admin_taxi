@@ -13,11 +13,17 @@ export type Taxi = {
   plate: string;
   brand: string;
   model: string;
-  year: number;
   status: string;
-  driverId: string | null;
-  driverName: string | null;
-  createdAt: string;
+  ownerName: string;
+};
+
+type VehicleResponse = {
+  id: string;
+  plate: string;
+  brand: string;
+  model: string;
+  operationalStatus: string;
+  ownerName: string;
 };
 
 export async function fetchHealth(): Promise<HealthResponse> {
@@ -33,13 +39,22 @@ export async function fetchHealth(): Promise<HealthResponse> {
 }
 
 export async function fetchTaxisFromApi(): Promise<Taxi[]> {
-  const response = await fetch(`${API_URL}/api/taxis`, {
+  const response = await fetch(`${API_URL}/api/vehicles`, {
     cache: "no-store",
   });
 
   if (!response.ok) {
-    throw new Error(`Failed to fetch taxis: ${response.status}`);
+    throw new Error(`Failed to fetch vehicles: ${response.status}`);
   }
 
-  return response.json();
+  const vehicles: VehicleResponse[] = await response.json();
+
+  return vehicles.map((v) => ({
+    id: v.id,
+    plate: v.plate,
+    brand: v.brand,
+    model: v.model,
+    status: v.operationalStatus,
+    ownerName: v.ownerName,
+  }));
 }

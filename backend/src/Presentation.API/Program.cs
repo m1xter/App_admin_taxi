@@ -1,0 +1,59 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Core.Application.DependencyInjection;
+using Infrastructure.DependencyInjection;
+using Presentation.API.Middleware;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services
+    .AddControllers()
+    // Las enumeraciones viajan como texto en camelCase (por ejemplo "underMaintenance") y se aceptan igual en las consultas.
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)))
+    // Los errores de validación de la solicitud se devuelven en español.
+    .ConfigureApiBehaviorOptions(options =>
+        options.InvalidModelStateResponseFactory = SpanishProblemResponses.InvalidModelState);
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+// Registro de dependencias por capa.
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(builder.Configuration);
+
+// CORS: solo el origen del frontend puede consumir la API desde el navegador.
+var corsOrigins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>()
+    ?? ["http://localhost:3000"];
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", policy =>
+        policy.WithOrigins(corsOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod());
+});
+
+var app = builder.Build();
+
+// Aplica migraciones y datos iniciales al arrancar cuando la configuración lo habilita.
+if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
+{
+    await app.Services.MigrateDatabaseAsync();
+}
+
+// El manejo global de errores debe registrarse primero para capturar cualquier excepción posterior.
+app.UseMiddleware<ExceptionMiddleware>();
+
+// Da un cuerpo en español a los códigos de error que llegan sin contenido (404 de ruta, 405, etc.).
+app.UseStatusCodePages(SpanishProblemResponses.WriteStatusCodeAsync);
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseCors("Frontend");
+app.MapControllers();
+
+await app.RunAsync();
