@@ -1,4 +1,13 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+/**
+ * Base URL for server-side fetches (Server Components / Route Handlers).
+ * Prefer API_URL (server-only) so Docker Compose can reach the API by service
+ * name (http://api:8080). NEXT_PUBLIC_API_URL is the browser-facing URL and must
+ * not be used alone from inside a container (localhost would point at itself).
+ */
+const API_URL =
+  process.env.API_URL ??
+  process.env.NEXT_PUBLIC_API_URL ??
+  "http://localhost:8080";
 
 export type HealthResponse = {
   status: string;

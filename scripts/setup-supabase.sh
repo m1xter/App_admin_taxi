@@ -70,6 +70,7 @@ DATABASE_CONNECTION_STRING=${DATABASE_CONNECTION_STRING}
 APPLY_MIGRATIONS_ON_STARTUP=false
 
 # Frontend — talks only to the .NET API
+API_URL=http://api:8080
 NEXT_PUBLIC_API_URL=http://localhost:8080
 
 # Docker ports / CORS

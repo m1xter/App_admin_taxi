@@ -45,6 +45,9 @@ services:
       start_period: 20s
 
   # Frontend. Solo se comunica con la API, nunca con la base de datos.
+  # Los fetch del dashboard corren en el Server Component: deben usar API_URL
+  # (http://api:8080 en la red de Compose). NEXT_PUBLIC_API_URL es la URL del
+  # navegador en la máquina host y no sirve para llamadas desde el contenedor.
   frontend:
     build:
       context: ./frontend
@@ -55,10 +58,11 @@ services:
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
     environment:
+      API_URL: ${API_URL:-http://api:8080}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
     restart: unless-stopped
 
 # Volumen persistente de los datos de PostgreSQL.
