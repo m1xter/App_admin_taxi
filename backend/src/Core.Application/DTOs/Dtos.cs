@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Core.Domain.Enums;
 
 namespace Core.Application.DTOs;
@@ -50,9 +51,12 @@ public record PagedResult<T>(
     int TotalCount);
 
 /// <summary>Solicitud para cambiar el estado operativo de una unidad.</summary>
-/// <param name="Status">Estado destino.</param>
+/// <param name="Status">
+/// Estado destino. Es obligatorio en el JSON: sin <see cref="JsonRequiredAttribute"/>, una propiedad omitida
+/// tomaría el valor 0 del enum (Activo) y reactivaría la unidad sin que el cliente lo indique.
+/// </param>
 /// <param name="Reason">Motivo; obligatorio para Suspendido y Fuera de Servicio.</param>
-public record ChangeVehicleStatusRequest(OperationalStatus Status, string? Reason);
+public record ChangeVehicleStatusRequest([property: JsonRequired] OperationalStatus Status, string? Reason);
 
 /// <summary>Estado de salud de la API y de su conexión con la base de datos.</summary>
 /// <param name="Database">Texto en español: "conectada" o "no disponible".</param>
