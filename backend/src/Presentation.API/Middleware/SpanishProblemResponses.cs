@@ -65,6 +65,7 @@ public static class SpanishProblemResponses
         StatusCodes.Status403Forbidden => "Acceso denegado",
         StatusCodes.Status404NotFound => "Recurso no encontrado",
         StatusCodes.Status405MethodNotAllowed => "Método no permitido",
+        StatusCodes.Status409Conflict => "Conflicto",
         StatusCodes.Status415UnsupportedMediaType => "Tipo de contenido no soportado",
         >= 500 => "Error interno del servidor",
         _ => "Error en la solicitud"
@@ -77,6 +78,7 @@ public static class SpanishProblemResponses
         StatusCodes.Status403Forbidden => "No tiene permisos para realizar esta operación.",
         StatusCodes.Status404NotFound => "La ruta solicitada no existe.",
         StatusCodes.Status405MethodNotAllowed => "El método HTTP utilizado no está permitido para esta ruta.",
+        StatusCodes.Status409Conflict => "La operación entra en conflicto con el estado actual del recurso.",
         StatusCodes.Status415UnsupportedMediaType => "El formato del contenido enviado no es compatible.",
         >= 500 => "Ocurrió un error inesperado. Intente nuevamente más tarde.",
         _ => "No se pudo completar la solicitud."

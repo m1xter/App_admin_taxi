@@ -55,6 +55,12 @@ public class Vehicle : BaseEntity
     /// <summary>Socio propietario de la unidad.</summary>
     public Person Owner { get; private set; } = null!;
 
+    /// <summary>
+    /// Token de concurrencia optimista. Se mapea a la columna de sistema xmin de PostgreSQL, que cambia
+    /// con cada actualización de la fila. Evita que dos operaciones simultáneas sobreescriban el estado de la unidad.
+    /// </summary>
+    public uint Version { get; private set; }
+
     /// <summary>Crea una unidad en estado Activo validando sus datos y que el propietario sea socio.</summary>
     /// <exception cref="ArgumentException">Si faltan datos obligatorios.</exception>
     /// <exception cref="InvalidOperationException">Si el propietario no tiene rol Socio o Ambos.</exception>

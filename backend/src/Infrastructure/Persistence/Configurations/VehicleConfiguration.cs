@@ -23,6 +23,14 @@ public class VehicleConfiguration : BaseEntityConfiguration<Vehicle>
         builder.Property(v => v.StatusReason).HasMaxLength(300);
         builder.Property(v => v.InsuranceExpiry).IsRequired();
 
+        // Concurrencia optimista: xmin es una columna de sistema de PostgreSQL, por lo que no ocupa espacio
+        // adicional. EF añade "AND xmin = @version" a cada UPDATE y detecta si otra operación modificó la fila.
+        builder.Property(v => v.Version)
+            .HasColumnName("xmin")
+            .HasColumnType("xid")
+            .ValueGeneratedOnAddOrUpdate()
+            .IsConcurrencyToken();
+
         // Relación N:1 con el propietario. Restrict impide borrar un socio que tenga unidades.
         builder.HasOne(v => v.Owner)
             .WithMany()

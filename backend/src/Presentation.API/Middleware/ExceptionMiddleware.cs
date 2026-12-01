@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Core.Application.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Presentation.API.Middleware;
@@ -12,6 +13,7 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
 {
     private const string ProblemJson = "application/problem+json";
     private const string BadRequestType = "https://tools.ietf.org/html/rfc9110#section-15.5.1";
+    private const string ConflictType = "https://tools.ietf.org/html/rfc9110#section-15.5.10";
     private const string NotFoundType = "https://tools.ietf.org/html/rfc9110#section-15.5.5";
     private const string ServerErrorType = "https://tools.ietf.org/html/rfc9110#section-15.6.1";
 
@@ -34,6 +36,13 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
         // Correspondencia entre el tipo de excepción y la respuesta HTTP.
         var (status, title, type, detail) = exception switch
         {
+            // Otra operación modificó el mismo registro al mismo tiempo: el cliente debe reconsultar y reintentar.
+            ConcurrencyConflictException => (
+                StatusCodes.Status409Conflict,
+                "Conflicto de concurrencia",
+                ConflictType,
+                exception.Message),
+
             // Violación de una regla de negocio (transición inválida, falta de tasa, cuota ya pagada...).
             InvalidOperationException => (
                 StatusCodes.Status400BadRequest,

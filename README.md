@@ -106,7 +106,7 @@ pnpm dev
 - `GET /api/people?role=driver`
 - `GET /api/fees?status=overdue&vehicleId=...&page=1&pageSize=20`
 
-Every error returns `application/problem+json` (RFC 7807) with **Spanish** messages: `400` for business-rule violations (`InvalidOperationException` / `ArgumentException`) and for malformed requests, `404` for `KeyNotFoundException` and unknown routes, `405`/`415` for unsupported methods or content, and `500` with a generic message for anything else. Identifiers and JSON field names stay in English; human-readable messages and sample data are in Spanish.
+Every error returns `application/problem+json` (RFC 7807) with **Spanish** messages: `400` for business-rule violations (`InvalidOperationException` / `ArgumentException`) and for malformed requests, `404` for `KeyNotFoundException` and unknown routes, `409` when a concurrent update conflicts (optimistic concurrency via PostgreSQL `xmin`), `405`/`415` for unsupported methods or content, and `500` with a generic message for anything else. Identifiers and JSON field names stay in English; human-readable messages and sample data are in Spanish.
 
 ## Code documentation
 

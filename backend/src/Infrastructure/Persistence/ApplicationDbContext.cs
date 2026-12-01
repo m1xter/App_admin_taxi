@@ -1,3 +1,4 @@
+using Core.Application.Exceptions;
 using Core.Application.Interfaces;
 using Core.Domain.Common;
 using Core.Domain.Entities;
@@ -40,7 +41,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     /// las bajas deben hacerse de forma lógica con <c>IsDeleted</c>.
     /// </summary>
     /// <exception cref="InvalidOperationException">Si se intenta eliminar físicamente una entidad.</exception>
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    /// <exception cref="ConcurrencyConflictException">Si otra operación modificó el registro después de leerlo.</exception>
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         var nowUtc = DateTime.UtcNow;
 
@@ -58,6 +60,14 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             }
         }
 
-        return base.SaveChangesAsync(cancellationToken);
+        try
+        {
+            return await base.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            // Se traduce a una excepción propia para que la capa de aplicación no dependa de EF Core.
+            throw new ConcurrencyConflictException(exception);
+        }
     }
 }
