@@ -124,7 +124,7 @@ public class Vehicle : BaseEntity
     /// <param name="hasOpenAssignment">Indica si la unidad tiene una asignación abierta.</param>
     /// <param name="overdueFees">Cantidad de cuotas vencidas de la unidad.</param>
     /// <exception cref="InvalidOperationException">Si la transición o sus condiciones no se cumplen.</exception>
-    /// <exception cref="ArgumentException">Si falta el motivo cuando es obligatorio.</exception>
+    /// <exception cref="ArgumentException">Si el destino no está definido o falta el motivo cuando es obligatorio.</exception>
     public void ChangeStatus(
         OperationalStatus newStatus,
         string? reason,
@@ -132,6 +132,13 @@ public class Vehicle : BaseEntity
         bool hasOpenAssignment = false,
         int overdueFees = 0)
     {
+        // El convertidor JSON puede aceptar enteros; un valor fuera del enum (por ejemplo 99) no
+        // coincide con ningún case y, sin este rechazo, se persistiría un estado indefinido.
+        if (!Enum.IsDefined(newStatus))
+        {
+            throw new ArgumentException($"El estado operativo '{(int)newStatus}' no es un destino válido.");
+        }
+
         // Fuera de Servicio es terminal: no admite ninguna transición posterior.
         if (OperationalStatus == OperationalStatus.OutOfService)
         {
@@ -190,6 +197,10 @@ public class Vehicle : BaseEntity
                 }
 
                 break;
+
+            default:
+                // Defensa en profundidad: cualquier destino que no forme parte del flujo queda rechazado.
+                throw new ArgumentException($"El estado operativo '{newStatus}' no es un destino válido.");
         }
 
         OperationalStatus = newStatus;

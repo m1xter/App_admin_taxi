@@ -8,9 +8,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services
     .AddControllers()
-    // Las enumeraciones viajan como texto en camelCase (por ejemplo "underMaintenance") y se aceptan igual en las consultas.
+    // Las enumeraciones viajan como texto en camelCase (por ejemplo "underMaintenance").
+    // allowIntegerValues: false evita que un entero fuera del enum (p. ej. 99) se acepte y persista.
     .AddJsonOptions(options =>
-        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)))
+        options.JsonSerializerOptions.Converters.Add(
+            new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)))
     // Los errores de validación de la solicitud se devuelven en español.
     .ConfigureApiBehaviorOptions(options =>
         options.InvalidModelStateResponseFactory = SpanishProblemResponses.InvalidModelState);
