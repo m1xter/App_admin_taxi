@@ -6,7 +6,7 @@ import { PageHeaderRoot } from "./styles";
 type PageHeaderProps = {
   eyebrow: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
 };
 
 export function PageHeader({ eyebrow, title, subtitle }: PageHeaderProps) {
@@ -14,7 +14,7 @@ export function PageHeader({ eyebrow, title, subtitle }: PageHeaderProps) {
     <PageHeaderRoot>
       <Eyebrow>{eyebrow}</Eyebrow>
       <Title>{title}</Title>
-      <Subtitle>{subtitle}</Subtitle>
+      {subtitle ? <Subtitle>{subtitle}</Subtitle> : null}
     </PageHeaderRoot>
   );
 }

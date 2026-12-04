@@ -10,11 +10,7 @@ type DashboardTemplateProps = {
 export function DashboardTemplate({ children }: DashboardTemplateProps) {
   return (
     <PageContainer>
-      <PageHeader
-        eyebrow="Taxi Admin App"
-        title="Admin dashboard"
-        subtitle="Next.js talks only to the .NET 10 API. The API owns the database connection."
-      />
+      <PageHeader eyebrow="Taxi Admin App" title="Admin dashboard" />
       <DashboardTemplateContent>{children}</DashboardTemplateContent>
     </PageContainer>
   );

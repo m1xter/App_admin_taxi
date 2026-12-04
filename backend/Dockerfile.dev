@@ -1,0 +1,30 @@
+# Development image: source is mounted by Compose; dotnet watch provides hot reload.
+FROM mcr.microsoft.com/dotnet/sdk:10.0
+
+WORKDIR /src
+
+# curl is used by the Compose healthcheck.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends curl \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY src/Core.Domain/Core.Domain.csproj src/Core.Domain/
+COPY src/Core.Application/Core.Application.csproj src/Core.Application/
+COPY src/Infrastructure/Infrastructure.csproj src/Infrastructure/
+COPY src/Presentation.API/Presentation.API.csproj src/Presentation.API/
+
+RUN dotnet restore src/Presentation.API/Presentation.API.csproj
+
+COPY src/Core.Domain/ src/Core.Domain/
+COPY src/Core.Application/ src/Core.Application/
+COPY src/Infrastructure/ src/Infrastructure/
+COPY src/Presentation.API/ src/Presentation.API/
+
+ENV ASPNETCORE_URLS=http://+:8080
+ENV ASPNETCORE_ENVIRONMENT=Development
+ENV DOTNET_USE_POLLING_FILE_WATCHER=1
+ENV DOTNET_WATCH_RESTART_ON_RUDE_EDIT=1
+
+EXPOSE 8080
+
+ENTRYPOINT ["dotnet", "watch", "run", "--project", "src/Presentation.API/Presentation.API.csproj", "--no-launch-profile", "--non-interactive"]

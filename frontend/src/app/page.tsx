@@ -1,17 +1,8 @@
 import { Suspense } from "react";
 import { DashboardSkeleton } from "@/components/organisms/DashboardSkeleton";
-import { StatusOverview } from "@/components/organisms/StatusOverview";
 import { TaxiSection } from "@/components/organisms/TaxiSection";
 import { DashboardTemplate } from "@/components/templates/DashboardTemplate";
-import { fetchHealth, fetchTaxisFromApi } from "@/lib/api";
-
-async function loadStatus() {
-  try {
-    return await fetchHealth();
-  } catch {
-    return null;
-  }
-}
+import { fetchTaxisFromApi } from "@/lib/api";
 
 async function loadTaxis() {
   try {
@@ -33,12 +24,7 @@ export default function HomePage() {
 }
 
 async function DashboardContent() {
-  const [health, taxiData] = await Promise.all([loadStatus(), loadTaxis()]);
+  const taxiData = await loadTaxis();
 
-  return (
-    <>
-      <StatusOverview health={health} />
-      <TaxiSection ok={taxiData.ok} taxis={taxiData.taxis} />
-    </>
-  );
+  return <TaxiSection ok={taxiData.ok} taxis={taxiData.taxis} />;
 }

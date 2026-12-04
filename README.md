@@ -42,14 +42,18 @@ Amounts are `NUMERIC(18,2)`, rates `NUMERIC(18,4)`, every FK uses `DeleteBehavio
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (only for running `dotnet` / `dotnet ef` outside Docker)
 - [pnpm](https://pnpm.io) (frontend)
 
-## Run with Docker
+## Run with Docker (local hot reload)
 
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
 
+Compose uses the `Dockerfile.dev` images: the API runs with `dotnet watch` and the frontend with `next dev`.  
+Edit files under `backend/src` or `frontend` and the containers reload without rebuilding.  
 Migrations and seed data are applied on API startup (`APPLY_MIGRATIONS_ON_STARTUP=true`).
+
+Production images (`backend/Dockerfile`, `frontend/Dockerfile`) stay available for later deploy builds.
 
 | Service   | URL                              |
 |-----------|----------------------------------|

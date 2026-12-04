@@ -1,6 +1,7 @@
-# Servicios de la plataforma: base de datos, API y frontend.
+# Local stack with hot reload: API (dotnet watch) + frontend (next dev).
+# Production images remain in backend/Dockerfile and frontend/Dockerfile.
 services:
-  # PostgreSQL 15 con healthcheck: la API espera a que esté lista antes de arrancar.
+  # PostgreSQL 15 with healthcheck: the API waits until it is ready.
   db:
     image: postgres:15-alpine
     container_name: taxi-admin-db
@@ -19,20 +20,23 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # API .NET 10. Aplica migraciones y datos iniciales al arrancar si APPLY_MIGRATIONS_ON_STARTUP es true.
+  # API with hot reload. Source under ./backend/src is mounted into the container.
   api:
     build:
       context: ./backend
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.dev
     container_name: taxi-admin-api
     ports:
       - "${API_PORT:-8080}:8080"
     environment:
-      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__DefaultConnection: ${DATABASE_CONNECTION_STRING:-Host=db;Port=5432;Database=taxiadmin;Username=postgres;Password=postgres}
       Database__ApplyMigrationsOnStartup: ${APPLY_MIGRATIONS_ON_STARTUP:-true}
       Cors__Origins__0: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+    volumes:
+      - ./backend/src:/src/src
     depends_on:
       db:
         condition: service_healthy
@@ -41,30 +45,33 @@ services:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/health || exit 1"]
       interval: 30s
       timeout: 5s
-      retries: 3
-      start_period: 20s
+      retries: 5
+      start_period: 60s
 
-  # Frontend. Solo se comunica con la API, nunca con la base de datos.
-  # Los fetch del dashboard corren en el Server Component: deben usar API_URL
-  # (http://api:8080 en la red de Compose). NEXT_PUBLIC_API_URL es la URL del
-  # navegador en la máquina host y no sirve para llamadas desde el contenedor.
+  # Frontend with hot reload. Source under ./frontend is mounted into the container.
+  # Server Components use API_URL (http://api:8080 on the Compose network).
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+      dockerfile: Dockerfile.dev
     container_name: taxi-admin-frontend
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
     environment:
       API_URL: ${API_URL:-http://api:8080}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+      - frontend_next:/app/.next
     depends_on:
       api:
         condition: service_healthy
     restart: unless-stopped
 
-# Volumen persistente de los datos de PostgreSQL.
 volumes:
   pgdata:
+  frontend_node_modules:
+  frontend_next:
