@@ -9,7 +9,6 @@ namespace Presentation.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Tags("People")]
-[Produces("application/json")]
 public class PeopleController(IPersonService personService) : ControllerBase
 {
     /// <summary>Lista las personas, opcionalmente filtradas por rol.</summary>

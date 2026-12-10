@@ -9,7 +9,6 @@ namespace Presentation.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Tags("Fees")]
-[Produces("application/json")]
 public class FeesController(IFeeService feeService) : ControllerBase
 {
     /// <summary>Lista las cuotas de forma paginada, con filtros opcionales por estado y unidad.</summary>

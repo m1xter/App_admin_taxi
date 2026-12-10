@@ -9,7 +9,6 @@ namespace Presentation.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Tags("Vehicles")]
-[Produces("application/json")]
 public class VehiclesController(IVehicleService vehicleService) : ControllerBase
 {
     /// <summary>Lista las unidades, opcionalmente filtradas por estado operativo.</summary>

@@ -8,7 +8,6 @@ namespace Presentation.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Tags("Health")]
-[Produces("application/json")]
 public class HealthController(IHealthService healthService) : ControllerBase
 {
     /// <summary>Devuelve el estado de la API y de la conexión con la base de datos.</summary>
