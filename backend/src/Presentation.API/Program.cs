@@ -1,9 +1,14 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Core.Application.DependencyInjection;
+using FluentValidation.AspNetCore;
 using Infrastructure.DependencyInjection;
+using Presentation.API.Auth;
 using Presentation.API.Middleware;
 using Presentation.API.Swagger;
+
+// Carga .env antes del host para que JwtSettings__* entren en IConfiguration.
+LoadDotEnv();
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +22,9 @@ builder.Services
     // Los errores de validación de la solicitud se devuelven en español.
     .ConfigureApiBehaviorOptions(options =>
         options.InvalidModelStateResponseFactory = SpanishProblemResponses.InvalidModelState);
+
+builder.Services.AddFluentValidationAutoValidation();
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddTaxiAdminSwagger();
 
@@ -30,8 +38,9 @@ builder.Services.AddMemoryCache(options =>
 // Registro de dependencias por capa.
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddTaxiAdminJwtBearer(builder.Configuration);
 
-// CORS: solo el origen del frontend puede consumir la API desde el navegador.
+// CORS: origen del frontend + credenciales (cookies HttpOnly).
 var corsOrigins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>()
     ?? ["http://localhost:3000"];
 
@@ -41,7 +50,7 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(corsOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
-            // AllowAnyHeader solo cubre request headers; el frontend necesita Access-Control-Expose-Headers.
+            .AllowCredentials()
             .WithExposedHeaders(
                 CorrelationIdMiddleware.HeaderName,
                 ResponseTimeMiddleware.HeaderName,
@@ -56,8 +65,7 @@ if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
     await app.Services.MigrateDatabaseAsync();
 }
 
-// Pipeline de middlewares personalizados (10). El orden importa.
-// RequestLogging envuelve a ExceptionMiddleware para registrar el status HTTP final (p. ej. 404, no 200).
+// Pipeline de middlewares personalizados. El orden importa.
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseMiddleware<ExceptionMiddleware>();
@@ -65,20 +73,68 @@ app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<ResponseTimeMiddleware>();
 app.UseMiddleware<RequestCultureMiddleware>();
 app.UseMiddleware<ApiVersionHeaderMiddleware>();
-// CORS antes de middlewares que cortan el pipeline (503/429/415) para que el navegador reciba Access-Control-*.
 app.UseCors("Frontend");
 app.UseMiddleware<MaintenanceModeMiddleware>();
 app.UseMiddleware<RateLimitingMiddleware>();
 app.UseMiddleware<ContentTypeValidationMiddleware>();
 
-// Da un cuerpo en español a los códigos de error que llegan sin contenido (404 de ruta, 405, etc.).
 app.UseStatusCodePages(SpanishProblemResponses.WriteStatusCodeAsync);
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
 
 if (app.Environment.IsDevelopment())
 {
     app.UseTaxiAdminSwagger();
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapControllers();
 
 await app.RunAsync();
+
+static void LoadDotEnv()
+{
+    var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
+    string? envPath = null;
+    while (dir is not null)
+    {
+        var candidate = Path.Combine(dir.FullName, ".env");
+        if (File.Exists(candidate))
+        {
+            envPath = candidate;
+            break;
+        }
+
+        dir = dir.Parent;
+    }
+
+    if (envPath is null)
+    {
+        return;
+    }
+
+    foreach (var rawLine in File.ReadAllLines(envPath))
+    {
+        var line = rawLine.Trim();
+        if (line.Length == 0 || line.StartsWith('#') || !line.Contains('='))
+        {
+            continue;
+        }
+
+        var separator = line.IndexOf('=');
+        var key = line[..separator].Trim();
+        var value = line[(separator + 1)..].Trim().Trim('"');
+        if (key.Length == 0 || Environment.GetEnvironmentVariable(key) is { Length: > 0 })
+        {
+            continue;
+        }
+
+        Environment.SetEnvironmentVariable(key, value);
+    }
+}

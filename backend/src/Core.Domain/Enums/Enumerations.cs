@@ -1,5 +1,15 @@
 namespace Core.Domain.Enums;
 
+/// <summary>Rol de acceso al sistema (RBAC). Independiente del rol operativo de <see cref="PersonRole"/>.</summary>
+public enum SystemRole
+{
+    /// <summary>Administrador: lectura y mutaciones.</summary>
+    Admin,
+
+    /// <summary>Empleado: solo lectura.</summary>
+    Employee
+}
+
 /// <summary>Rol que una persona cumple dentro de la línea de taxi.</summary>
 public enum PersonRole
 {

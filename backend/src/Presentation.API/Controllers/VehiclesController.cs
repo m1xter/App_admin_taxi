@@ -1,6 +1,7 @@
 using Core.Application.DTOs;
 using Core.Application.Interfaces;
 using Core.Domain.Enums;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Presentation.API.Controllers;
@@ -9,6 +10,7 @@ namespace Presentation.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Tags("Vehicles")]
+[Authorize]
 public class VehiclesController(IVehicleService vehicleService) : ControllerBase
 {
     /// <summary>Lista las unidades, opcionalmente filtradas por estado operativo.</summary>
@@ -49,9 +51,11 @@ public class VehiclesController(IVehicleService vehicleService) : ControllerBase
     /// <response code="404">La unidad no existe.</response>
     /// <response code="409">Otra operación modificó el mismo registro al mismo tiempo.</response>
     [HttpPatch("{id:guid}/status")]
+    [Authorize(Roles = "Admin")]
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ChangeStatus(

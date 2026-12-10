@@ -13,6 +13,7 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
 {
     private const string ProblemJson = "application/problem+json";
     private const string BadRequestType = "https://tools.ietf.org/html/rfc9110#section-15.5.1";
+    private const string UnauthorizedType = "https://tools.ietf.org/html/rfc9110#section-15.5.2";
     private const string ConflictType = "https://tools.ietf.org/html/rfc9110#section-15.5.10";
     private const string NotFoundType = "https://tools.ietf.org/html/rfc9110#section-15.5.5";
     private const string ServerErrorType = "https://tools.ietf.org/html/rfc9110#section-15.6.1";
@@ -41,6 +42,13 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
                 StatusCodes.Status409Conflict,
                 "Conflicto de concurrencia",
                 ConflictType,
+                exception.Message),
+
+            // Credenciales inválidas en login.
+            UnauthorizedAccessException => (
+                StatusCodes.Status401Unauthorized,
+                "No autorizado",
+                UnauthorizedType,
                 exception.Message),
 
             // Violación de una regla de negocio (transición inválida, falta de tasa, cuota ya pagada...).

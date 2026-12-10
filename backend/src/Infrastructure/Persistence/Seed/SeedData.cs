@@ -33,6 +33,22 @@ internal static class SeedData
     public static readonly Guid Rate2 = Id('c', 2);
     public static readonly Guid Rate3 = Id('c', 3);
 
+    public static readonly Guid UserAdmin = Id('9', 1);
+    public static readonly Guid UserEmployee = Id('9', 2);
+
+    // Argon2id fijo (m=65536,t=3,p=1). Contraseñas de desarrollo: Admin123! / Employee123!
+    private const string AdminPasswordHash =
+        "argon2id$v=19$m=65536,t=3,p=1$obLD1OX2BxgpOktcbX6PkA==$VjW/i5/wwFkH7E2vJn5IIDrt7IpMbv/JeJVCs1yvAK8=";
+    private const string EmployeePasswordHash =
+        "argon2id$v=19$m=65536,t=3,p=1$CRgnNkVUY3KBkKGyw9Tl9g==$kKYV7Cz8cxVr1GoxSzohjTEumvnsRPRpY0YKY5Dtnu8=";
+
+    /// <summary>Usuarios de sistema (Admin y Employee) con contraseñas hasheadas Argon2id.</summary>
+    public static object[] Users =>
+    [
+        User(UserAdmin, "admin@taxiadmin.local", AdminPasswordHash, SystemRole.Admin),
+        User(UserEmployee, "employee@taxiadmin.local", EmployeePasswordHash, SystemRole.Employee)
+    ];
+
     // Tasas oficiales de ejemplo; las usan un pago en bolívares y un gasto en bolívares sembrados.
     public static object[] ExchangeRates =>
     [
@@ -115,6 +131,19 @@ internal static class SeedData
     ];
 
     // Los métodos auxiliares devuelven siempre el mismo tipo anónimo por entidad, como exige HasData.
+    private static object User(Guid id, string email, string passwordHash, SystemRole role) => new
+    {
+        Id = id,
+        CreatedAt = SeedDate,
+        UpdatedAt = SeedDate,
+        IsDeleted = false,
+        Email = email,
+        PasswordHash = passwordHash,
+        Role = role,
+        FailedLoginAttempts = 0,
+        LockoutEndUtc = (DateTime?)null
+    };
+
     private static object Rate(Guid id, DateOnly date, decimal bsPerUsd) => new
     {
         Id = id,

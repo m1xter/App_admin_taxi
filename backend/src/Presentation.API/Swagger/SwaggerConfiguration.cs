@@ -25,9 +25,17 @@ public static class SwaggerConfiguration
                     API de gestión de flota, socios, conductores y cobranza multi-moneda
                     para líneas de taxi (Frontera / RUTA).
 
+                    ## Autenticación
+                    `POST /api/auth/login` fija cookies **HttpOnly** (`taxi_access`, `taxi_refresh`) con SameSite=Strict.
+                    También puede enviar `Authorization: Bearer` si la cookie no está presente.
+                    Refresh: `POST /api/auth/refresh`. Logout: `POST /api/auth/logout`.
+                    Claims del access token: `sub`, `role`, `exp` (RS256).
+
                     ## Formato de errores
                     Todos los errores siguen **RFC 7807** (`application/problem+json`) con mensajes en español:
                     - `400` regla de negocio o datos inválidos
+                    - `401` sin token o token inválido / credenciales incorrectas
+                    - `403` rol sin permiso (p. ej. Employee en mutaciones)
                     - `404` recurso o ruta inexistente
                     - `409` conflicto de concurrencia (`xmin`)
                     - `415` Content-Type no soportado
@@ -99,6 +107,31 @@ public static class SwaggerConfiguration
                 Format = "date-time",
                 Example = new OpenApiString("2026-12-09T19:00:00Z")
             });
+
+            options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+            {
+                Name = "Authorization",
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                In = ParameterLocation.Header,
+                Description = "JWT RS256. Ejemplo: `Bearer eyJhbGciOiJSUzI1NiIs...`"
+            });
+
+            options.AddSecurityRequirement(new OpenApiSecurityRequirement
+            {
+                {
+                    new OpenApiSecurityScheme
+                    {
+                        Reference = new OpenApiReference
+                        {
+                            Type = ReferenceType.SecurityScheme,
+                            Id = "Bearer"
+                        }
+                    },
+                    Array.Empty<string>()
+                }
+            });
         });
 
         return services;
@@ -123,6 +156,8 @@ public static class SwaggerConfiguration
             options.EnableTryItOutByDefault();
             options.DefaultModelsExpandDepth(2);
             options.DefaultModelExpandDepth(2);
+            // Envía cookies HttpOnly tras login en Try it out.
+            options.UseRequestInterceptor("function (req) { req.credentials = 'include'; return req; }");
         });
 
         return app;
@@ -138,23 +173,28 @@ internal sealed class TagDescriptionsDocumentFilter : IDocumentFilter
         [
             new OpenApiTag
             {
+                Name = "Auth",
+                Description = "Login/refresh/logout con cookies HttpOnly (RS256 + Argon2id). Seed: admin@taxiadmin.local / Admin123! y employee@taxiadmin.local / Employee123!."
+            },
+            new OpenApiTag
+            {
                 Name = "Health",
-                Description = "Salud de la API y de la conexión con PostgreSQL. Usado por Docker healthcheck y el frontend."
+                Description = "Salud de la API y de la conexión con PostgreSQL. Usado por Docker healthcheck y el frontend. Público (AllowAnonymous)."
             },
             new OpenApiTag
             {
                 Name = "Vehicles",
-                Description = "Consulta y cambio de estado operativo de las unidades. Las transiciones se validan en el dominio."
+                Description = "Consulta y cambio de estado operativo de las unidades. Lectura: autenticado. PATCH status: solo Admin."
             },
             new OpenApiTag
             {
                 Name = "People",
-                Description = "Socios, conductores y personas con rol combinado, con datos documentales."
+                Description = "Socios, conductores y personas con rol combinado, con datos documentales. Requiere JWT."
             },
             new OpenApiTag
             {
                 Name = "Fees",
-                Description = "Cuotas y cobros paginados, con filtros por estado y unidad."
+                Description = "Cuotas y cobros paginados, con filtros por estado y unidad. Requiere JWT."
             }
         ];
     }

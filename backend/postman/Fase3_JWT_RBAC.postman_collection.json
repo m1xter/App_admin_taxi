@@ -1,0 +1,227 @@
+{
+  "info": {
+    "name": "Taxi Admin — Fase 3 JWT RBAC (hardened)",
+    "description": "Login con cookies HttpOnly + refresh rotativo.\nSeed: admin@taxiadmin.local / Admin123! | employee@taxiadmin.local / Employee123!\nPostman debe conservar cookies (jar activo).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "vehicleId", "value": "b0000000-0000-0000-0000-000000000001" }
+  ],
+  "item": [
+    {
+      "name": "1. Login Admin (cookies)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 + role Admin', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.role).to.eql('Admin');",
+              "  pm.expect(body.accessTokenExpiresAtUtc).to.be.a('string');",
+              "});",
+              "pm.test('Set-Cookie access+refresh', function () {",
+              "  const setCookie = pm.response.headers.get('Set-Cookie') || '';",
+              "  pm.expect(setCookie.toLowerCase()).to.include('taxi_access');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@taxiadmin.local\",\n  \"password\": \"Admin123!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "2. Vehicles con cookie Admin → 200",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 autenticado por cookie', function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/vehicles"
+      }
+    },
+    {
+      "name": "3. Vehicles sin cookie → 401",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const jar = pm.cookies.jar();",
+              "jar.clear(pm.collectionVariables.get('baseUrl'), function () {});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('401 Unauthorized', function () {",
+              "  pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/vehicles"
+      }
+    },
+    {
+      "name": "4. Login Employee",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 + role Employee', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().role).to.eql('Employee');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"employee@taxiadmin.local\",\n  \"password\": \"Employee123!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "5. PATCH status Employee → 403",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('403 Forbidden', function () {",
+              "  pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"suspended\",\n  \"reason\": \"Prueba RBAC\"\n}"
+        },
+        "url": "{{baseUrl}}/api/vehicles/{{vehicleId}}/status"
+      }
+    },
+    {
+      "name": "6. PATCH suspended sin reason → 400",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "pm.sendRequest({",
+              "  url: pm.collectionVariables.get('baseUrl') + '/api/auth/login',",
+              "  method: 'POST',",
+              "  header: { 'Content-Type': 'application/json' },",
+              "  body: { mode: 'raw', raw: JSON.stringify({ email: 'admin@taxiadmin.local', password: 'Admin123!' }) }",
+              "}, function () {});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('400 FluentValidation', function () {",
+              "  pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"suspended\",\n  \"reason\": \"\"\n}"
+        },
+        "url": "{{baseUrl}}/api/vehicles/{{vehicleId}}/status"
+      }
+    },
+    {
+      "name": "7. Refresh rota tokens",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 refresh', function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/refresh"
+      }
+    },
+    {
+      "name": "8. Logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('204 logout', function () {",
+              "  pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/logout"
+      }
+    },
+    {
+      "name": "9. Health público → 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/health"
+      }
+    }
+  ]
+}

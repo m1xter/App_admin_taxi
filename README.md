@@ -79,13 +79,7 @@ dotnet ef migrations add <Name> -p src/Infrastructure -s src/Presentation.API -o
 ```
 
 The connection string comes from `ConnectionStrings__DefaultConnection` (defaults to `localhost:5432/taxiadmin` in Development).  
-Any PostgreSQL works, including Supabase (see the commented `DATABASE_CONNECTION_STRING` in `.env.example`).
-
-### Supabase security
-
-The `RestrictPublicApiAccess` migration enables Row Level Security (without policies) on every domain table and, when the `anon` / `authenticated` roles exist (Supabase), revokes all their privileges, including default privileges for future tables. It is a no-op on plain PostgreSQL.  
-The API must connect as the table owner (the `postgres` user), which bypasses RLS. Do not use `anon` or `authenticated` credentials.  
-Tables added by later migrations need `ENABLE ROW LEVEL SECURITY` in their own migration.
+Any PostgreSQL works (see the optional `DATABASE_CONNECTION_STRING` in `.env.example`).
 
 ## Local development (without Docker)
 

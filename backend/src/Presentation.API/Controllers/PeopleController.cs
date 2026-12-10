@@ -1,6 +1,7 @@
 using Core.Application.DTOs;
 using Core.Application.Interfaces;
 using Core.Domain.Enums;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Presentation.API.Controllers;
@@ -9,6 +10,7 @@ namespace Presentation.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Tags("People")]
+[Authorize]
 public class PeopleController(IPersonService personService) : ControllerBase
 {
     /// <summary>Lista las personas, opcionalmente filtradas por rol.</summary>

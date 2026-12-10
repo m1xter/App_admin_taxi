@@ -34,6 +34,29 @@ public interface IPersonRepository
     Task<IReadOnlyList<PersonDto>> GetAllAsync(PersonRole? role, CancellationToken cancellationToken = default);
 }
 
+/// <summary>Acceso a datos de usuarios de sistema (login).</summary>
+public interface IUserRepository
+{
+    /// <summary>Busca un usuario activo por correo electrónico; nulo si no existe.</summary>
+    Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default);
+
+    /// <summary>Busca un usuario activo por identificador; nulo si no existe.</summary>
+    Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Persistencia de refresh tokens (hashes).</summary>
+public interface IRefreshTokenRepository
+{
+    /// <summary>Añade un refresh token nuevo.</summary>
+    Task AddAsync(RefreshToken token, CancellationToken cancellationToken = default);
+
+    /// <summary>Busca por hash del token; nulo si no existe.</summary>
+    Task<RefreshToken?> GetByHashAsync(string tokenHash, CancellationToken cancellationToken = default);
+
+    /// <summary>Revoca todos los refresh tokens activos del usuario.</summary>
+    Task RevokeAllActiveForUserAsync(Guid userId, DateTime utcNow, CancellationToken cancellationToken = default);
+}
+
 /// <summary>Acceso a datos de las cuotas.</summary>
 public interface IFeeRepository
 {

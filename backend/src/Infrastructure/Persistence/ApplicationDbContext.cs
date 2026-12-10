@@ -15,6 +15,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     /// <summary>Personas (socios y conductores).</summary>
     public DbSet<Person> People => Set<Person>();
 
+    /// <summary>Usuarios de acceso al sistema (Admin / Employee).</summary>
+    public DbSet<User> Users => Set<User>();
+
+    /// <summary>Refresh tokens (solo hashes) para rotación y revocación.</summary>
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
     /// <summary>Unidades vehiculares.</summary>
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
 
