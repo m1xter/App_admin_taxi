@@ -20,6 +20,13 @@ builder.Services
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddTaxiAdminSwagger();
 
+// Caché en memoria acotada para el rate limiting (cada IP cuenta como Size = 1).
+builder.Services.AddMemoryCache(options =>
+{
+    options.SizeLimit = builder.Configuration.GetValue("RateLimiting:MaxTrackedClients", 10_000);
+    options.CompactionPercentage = 0.25;
+});
+
 // Registro de dependencias por capa.
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);

@@ -1,21 +1,21 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Presentation.API.Middleware;
 
 /// <summary>
-/// Limita la cantidad de solicitudes por dirección IP en una ventana deslizante
-/// simple en memoria. Pensado para desarrollo y demos; en producción conviene
-/// un almacén distribuido.
+/// Limita la cantidad de solicitudes por dirección IP en una ventana fija en memoria.
+/// Usa <see cref="IMemoryCache"/> con expiración por ventana y tamaño acotado para
+/// evictar clientes inactivos. En producción conviene un almacén distribuido.
 /// </summary>
 public class RateLimitingMiddleware(RequestDelegate next, IConfiguration configuration, ILogger<RateLimitingMiddleware> logger)
 {
     private const string ProblemJson = "application/problem+json";
-    private static readonly ConcurrentDictionary<string, WindowCounter> Counters = new();
+    private const string CacheKeyPrefix = "rate-limit:";
 
     /// <summary>Aplica la cuota por IP y responde 429 si se excede.</summary>
-    public async Task InvokeAsync(HttpContext context)
+    public async Task InvokeAsync(HttpContext context, IMemoryCache cache)
     {
         var enabled = configuration.GetValue("RateLimiting:Enabled", true);
         if (!enabled)
@@ -26,15 +26,23 @@ public class RateLimitingMiddleware(RequestDelegate next, IConfiguration configu
 
         var permitLimit = configuration.GetValue("RateLimiting:PermitLimit", 120);
         var windowSeconds = configuration.GetValue("RateLimiting:WindowSeconds", 60);
+        var windowDuration = TimeSpan.FromSeconds(Math.Max(1, windowSeconds));
         var clientKey = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var cacheKey = CacheKeyPrefix + clientKey;
         var now = DateTimeOffset.UtcNow;
-        var window = Counters.GetOrAdd(clientKey, _ => new WindowCounter(now));
+
+        var window = cache.GetOrCreate(cacheKey, entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = windowDuration;
+            entry.Size = 1;
+            return new WindowCounter(now);
+        })!;
 
         bool allowed;
         int retryAfterSeconds;
         lock (window)
         {
-            if (now - window.WindowStart >= TimeSpan.FromSeconds(windowSeconds))
+            if (now - window.WindowStart >= windowDuration)
             {
                 window.WindowStart = now;
                 window.Count = 0;
@@ -42,9 +50,22 @@ public class RateLimitingMiddleware(RequestDelegate next, IConfiguration configu
 
             window.Count++;
             allowed = window.Count <= permitLimit;
-            retryAfterSeconds = Math.Max(
-                1,
-                (int)Math.Ceiling((window.WindowStart.AddSeconds(windowSeconds) - now).TotalSeconds));
+
+            var windowEnd = window.WindowStart.Add(windowDuration);
+            retryAfterSeconds = Math.Max(1, (int)Math.Ceiling((windowEnd - now).TotalSeconds));
+
+            // Renueva la expiración al final de la ventana actual; al vencer, MemoryCache elimina la entrada.
+            var remaining = windowEnd - DateTimeOffset.UtcNow;
+            if (remaining <= TimeSpan.Zero)
+            {
+                remaining = windowDuration;
+            }
+
+            cache.Set(cacheKey, window, new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = remaining,
+                Size = 1
+            });
         }
 
         if (!allowed)
