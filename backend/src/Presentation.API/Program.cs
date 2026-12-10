@@ -65,6 +65,8 @@ app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<ResponseTimeMiddleware>();
 app.UseMiddleware<RequestCultureMiddleware>();
 app.UseMiddleware<ApiVersionHeaderMiddleware>();
+// CORS antes de middlewares que cortan el pipeline (503/429/415) para que el navegador reciba Access-Control-*.
+app.UseCors("Frontend");
 app.UseMiddleware<MaintenanceModeMiddleware>();
 app.UseMiddleware<RateLimitingMiddleware>();
 app.UseMiddleware<ContentTypeValidationMiddleware>();
@@ -77,7 +79,6 @@ if (app.Environment.IsDevelopment())
     app.UseTaxiAdminSwagger();
 }
 
-app.UseCors("Frontend");
 app.MapControllers();
 
 await app.RunAsync();
