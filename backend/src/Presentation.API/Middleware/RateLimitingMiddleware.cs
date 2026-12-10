@@ -5,14 +5,14 @@ using Microsoft.Extensions.Caching.Memory;
 namespace Presentation.API.Middleware;
 
 /// <summary>
-/// Limita la cantidad de solicitudes por dirección IP en una ventana fija en memoria.
-/// Usa <see cref="IMemoryCache"/> con expiración por ventana y tamaño acotado para
-/// evictar clientes inactivos. En producción conviene un almacén distribuido.
+/// Limita solicitudes por IP. Aplica una cuota más estricta a <c>POST /api/auth/login</c>
+/// para mitigar fuerza bruta.
 /// </summary>
 public class RateLimitingMiddleware(RequestDelegate next, IConfiguration configuration, ILogger<RateLimitingMiddleware> logger)
 {
     private const string ProblemJson = "application/problem+json";
     private const string CacheKeyPrefix = "rate-limit:";
+    private const string LoginCacheKeyPrefix = "rate-limit-login:";
 
     /// <summary>Aplica la cuota por IP y responde 429 si se excede.</summary>
     public async Task InvokeAsync(HttpContext context, IMemoryCache cache)
@@ -24,11 +24,19 @@ public class RateLimitingMiddleware(RequestDelegate next, IConfiguration configu
             return;
         }
 
-        var permitLimit = configuration.GetValue("RateLimiting:PermitLimit", 120);
-        var windowSeconds = configuration.GetValue("RateLimiting:WindowSeconds", 60);
-        var windowDuration = TimeSpan.FromSeconds(Math.Max(1, windowSeconds));
         var clientKey = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        var cacheKey = CacheKeyPrefix + clientKey;
+        var isLogin = HttpMethods.IsPost(context.Request.Method)
+            && context.Request.Path.StartsWithSegments("/api/auth/login", StringComparison.OrdinalIgnoreCase);
+
+        var permitLimit = isLogin
+            ? configuration.GetValue("RateLimiting:LoginPermitLimit", 10)
+            : configuration.GetValue("RateLimiting:PermitLimit", 120);
+        var windowSeconds = isLogin
+            ? configuration.GetValue("RateLimiting:LoginWindowSeconds", 60)
+            : configuration.GetValue("RateLimiting:WindowSeconds", 60);
+
+        var windowDuration = TimeSpan.FromSeconds(Math.Max(1, windowSeconds));
+        var cacheKey = (isLogin ? LoginCacheKeyPrefix : CacheKeyPrefix) + clientKey;
         var now = DateTimeOffset.UtcNow;
 
         var window = cache.GetOrCreate(cacheKey, entry =>
@@ -54,7 +62,6 @@ public class RateLimitingMiddleware(RequestDelegate next, IConfiguration configu
             var windowEnd = window.WindowStart.Add(windowDuration);
             retryAfterSeconds = Math.Max(1, (int)Math.Ceiling((windowEnd - now).TotalSeconds));
 
-            // Renueva la expiración al final de la ventana actual; al vencer, MemoryCache elimina la entrada.
             var remaining = windowEnd - DateTimeOffset.UtcNow;
             if (remaining <= TimeSpan.Zero)
             {
@@ -71,7 +78,8 @@ public class RateLimitingMiddleware(RequestDelegate next, IConfiguration configu
         if (!allowed)
         {
             logger.LogWarning(
-                "Límite de tasa excedido para {ClientKey}: {Count}/{PermitLimit} en {WindowSeconds}s",
+                "Límite de tasa excedido ({Scope}) para {ClientKey}: {Count}/{PermitLimit} en {WindowSeconds}s",
+                isLogin ? "login" : "global",
                 clientKey,
                 window.Count,
                 permitLimit,
@@ -82,7 +90,9 @@ public class RateLimitingMiddleware(RequestDelegate next, IConfiguration configu
                 Type = "https://tools.ietf.org/html/rfc6585#section-4",
                 Title = "Demasiadas solicitudes",
                 Status = StatusCodes.Status429TooManyRequests,
-                Detail = "Se excedió el límite de solicitudes. Espere un momento e intente de nuevo.",
+                Detail = isLogin
+                    ? "Demasiados intentos de inicio de sesión. Espere un momento e intente de nuevo."
+                    : "Se excedió el límite de solicitudes. Espere un momento e intente de nuevo.",
                 Instance = context.Request.Path
             };
 

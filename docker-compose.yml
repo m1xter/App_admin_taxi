@@ -34,6 +34,8 @@ services:
       ConnectionStrings__DefaultConnection: ${DATABASE_CONNECTION_STRING:-Host=db;Port=5432;Database=taxiadmin;Username=postgres;Password=postgres}
       Database__ApplyMigrationsOnStartup: ${APPLY_MIGRATIONS_ON_STARTUP:-true}
       Cors__Origins__0: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      JwtSettings__PrivateKeyPem: ${JwtSettings__PrivateKeyPem}
+      JwtSettings__PublicKeyPem: ${JwtSettings__PublicKeyPem}
       DOTNET_USE_POLLING_FILE_WATCHER: "1"
     volumes:
       - ./backend/src:/src/src

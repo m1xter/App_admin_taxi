@@ -58,6 +58,26 @@ public record PagedResult<T>(
 /// <param name="Reason">Motivo; obligatorio para Suspendido y Fuera de Servicio.</param>
 public record ChangeVehicleStatusRequest([property: JsonRequired] OperationalStatus Status, string? Reason);
 
+/// <summary>Credenciales de acceso al panel administrativo.</summary>
+public record LoginRequest(string Email, string Password);
+
+/// <summary>
+/// Resultado de autenticación. Los tokens viajan en cookies HttpOnly;
+/// el cuerpo solo expone el rol (nunca PasswordHash).
+/// </summary>
+public record LoginResponse(string Role, DateTime AccessTokenExpiresAtUtc);
+
+/// <summary>Par de tokens emitidos tras login o refresh (solo para fijar cookies).</summary>
+public record AuthTokenPair(
+    string AccessToken,
+    string RefreshToken,
+    DateTime AccessTokenExpiresAtUtc,
+    DateTime RefreshTokenExpiresAtUtc,
+    string Role);
+
+/// <summary>Resultado de login/refresh listo para que la API fije cookies.</summary>
+public record AuthSessionResult(LoginResponse Response, AuthTokenPair Tokens);
+
 /// <summary>Estado de salud de la API y de su conexión con la base de datos.</summary>
 /// <param name="Database">Texto en español: "conectada" o "no disponible".</param>
 public record HealthStatusDto(

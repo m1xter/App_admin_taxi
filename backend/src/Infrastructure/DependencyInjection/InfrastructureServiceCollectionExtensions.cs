@@ -48,7 +48,10 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IVehicleRepository, VehicleRepository>();
         services.AddScoped<IPersonRepository, PersonRepository>();
         services.AddScoped<IFeeRepository, FeeRepository>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IConnectionChecker, DatabaseConnectionChecker>();
+        services.AddJwtInfrastructure(configuration);
 
         return services;
     }

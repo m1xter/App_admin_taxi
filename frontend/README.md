@@ -2,7 +2,7 @@
 
 Next.js **16.4.6** + Tailwind CSS **4.3.5** + `tailwind-styled-components`. Package manager: **pnpm**.
 
-Talks only to the .NET API. Server Components use `API_URL` (e.g. `http://api:8080` in Compose); `NEXT_PUBLIC_API_URL` is the browser-facing host URL. Supabase stays on the backend.
+Talks only to the .NET API. Server Components use `API_URL` (e.g. `http://api:8080` in Compose); `NEXT_PUBLIC_API_URL` is the browser-facing host URL.
 
 ## Atomic Design
 

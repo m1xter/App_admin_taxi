@@ -65,3 +65,22 @@ public interface IHealthService
     /// <summary>Devuelve el estado de la API y de su base de datos.</summary>
     Task<HealthStatusDto> GetStatusAsync(CancellationToken cancellationToken = default);
 }
+
+/// <summary>Autenticación de usuarios de sistema (login JWT + refresh).</summary>
+public interface IAuthService
+{
+    /// <summary>
+    /// Valida credenciales, aplica lockout y emite access + refresh (rotables).
+    /// </summary>
+    /// <exception cref="UnauthorizedAccessException">Credenciales inválidas o cuenta bloqueada.</exception>
+    Task<AuthSessionResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Rota el refresh token: revoca el actual y emite un par nuevo.
+    /// </summary>
+    /// <exception cref="UnauthorizedAccessException">Refresh inválido, expirado o revocado.</exception>
+    Task<AuthSessionResult> RefreshAsync(string refreshTokenPlain, CancellationToken cancellationToken = default);
+
+    /// <summary>Revoca el refresh indicado (logout de esta sesión).</summary>
+    Task LogoutAsync(string? refreshTokenPlain, CancellationToken cancellationToken = default);
+}
