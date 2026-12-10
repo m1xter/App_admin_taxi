@@ -40,7 +40,12 @@ builder.Services.AddCors(options =>
     options.AddPolicy("Frontend", policy =>
         policy.WithOrigins(corsOrigins)
             .AllowAnyHeader()
-            .AllowAnyMethod());
+            .AllowAnyMethod()
+            // AllowAnyHeader solo cubre request headers; el frontend necesita Access-Control-Expose-Headers.
+            .WithExposedHeaders(
+                CorrelationIdMiddleware.HeaderName,
+                ResponseTimeMiddleware.HeaderName,
+                ApiVersionHeaderMiddleware.HeaderName));
 });
 
 var app = builder.Build();
