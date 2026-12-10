@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Core.Application.DependencyInjection;
 using Infrastructure.DependencyInjection;
 using Presentation.API.Middleware;
+using Presentation.API.Swagger;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,7 +18,7 @@ builder.Services
     .ConfigureApiBehaviorOptions(options =>
         options.InvalidModelStateResponseFactory = SpanishProblemResponses.InvalidModelState);
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddTaxiAdminSwagger();
 
 // Registro de dependencias por capa.
 builder.Services.AddApplication();
@@ -60,8 +61,7 @@ app.UseStatusCodePages(SpanishProblemResponses.WriteStatusCodeAsync);
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseTaxiAdminSwagger();
 }
 
 app.UseCors("Frontend");

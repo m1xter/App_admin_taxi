@@ -61,8 +61,9 @@ Production images (`backend/Dockerfile`, `frontend/Dockerfile`) stay available f
 | API       | http://localhost:8080            |
 | Health    | http://localhost:8080/api/health |
 | Swagger*  | http://localhost:8080/swagger    |
+| OpenAPI*  | http://localhost:8080/swagger/v1/swagger.json |
 
-\*Swagger is only available in Development.
+\*Swagger / OpenAPI are only available in Development. The UI includes tags, RFC 7807 error schemas, response headers (`X-Correlation-Id`, `X-Response-Time-Ms`, `X-Api-Version`) and XML docs from controllers.
 
 ## Migrations and seeding
 
