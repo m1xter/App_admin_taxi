@@ -43,8 +43,17 @@ if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
     await app.Services.MigrateDatabaseAsync();
 }
 
-// El manejo global de errores debe registrarse primero para capturar cualquier excepción posterior.
+// Pipeline de middlewares personalizados (10). El orden importa.
+app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<ExceptionMiddleware>();
+app.UseMiddleware<RequestLoggingMiddleware>();
+app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseMiddleware<ResponseTimeMiddleware>();
+app.UseMiddleware<RequestCultureMiddleware>();
+app.UseMiddleware<ApiVersionHeaderMiddleware>();
+app.UseMiddleware<MaintenanceModeMiddleware>();
+app.UseMiddleware<RateLimitingMiddleware>();
+app.UseMiddleware<ContentTypeValidationMiddleware>();
 
 // Da un cuerpo en español a los códigos de error que llegan sin contenido (404 de ruta, 405, etc.).
 app.UseStatusCodePages(SpanishProblemResponses.WriteStatusCodeAsync);

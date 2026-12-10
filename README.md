@@ -12,7 +12,7 @@ backend/src/
   Core.Domain/          BaseEntity, enums, entities with business rules, ConversionMonetaria (no dependencies)
   Core.Application/     Services, DTOs, repository interfaces, IUnitOfWork, IDateTimeProvider
   Infrastructure/       ApplicationDbContext, Fluent API configurations, seeding, migrations, repositories
-  Presentation.API/     Controllers (no try-catch), ExceptionMiddleware (RFC 7807), DI registration
+  Presentation.API/     Controllers (no try-catch), 10 middlewares (RFC 7807, logging, rate limit…), DI registration
 frontend/               Next.js placeholder (to be replaced by React + Vite in Phase 4)
 docker-compose.yml      PostgreSQL 15 (healthcheck) + API + frontend
 ```
