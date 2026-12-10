@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Core.Application.DependencyInjection;
 using Infrastructure.DependencyInjection;
 using Presentation.API.Middleware;
+using Presentation.API.Swagger;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,7 +18,14 @@ builder.Services
     .ConfigureApiBehaviorOptions(options =>
         options.InvalidModelStateResponseFactory = SpanishProblemResponses.InvalidModelState);
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddTaxiAdminSwagger();
+
+// Caché en memoria acotada para el rate limiting (cada IP cuenta como Size = 1).
+builder.Services.AddMemoryCache(options =>
+{
+    options.SizeLimit = builder.Configuration.GetValue("RateLimiting:MaxTrackedClients", 10_000);
+    options.CompactionPercentage = 0.25;
+});
 
 // Registro de dependencias por capa.
 builder.Services.AddApplication();
@@ -32,7 +40,12 @@ builder.Services.AddCors(options =>
     options.AddPolicy("Frontend", policy =>
         policy.WithOrigins(corsOrigins)
             .AllowAnyHeader()
-            .AllowAnyMethod());
+            .AllowAnyMethod()
+            // AllowAnyHeader solo cubre request headers; el frontend necesita Access-Control-Expose-Headers.
+            .WithExposedHeaders(
+                CorrelationIdMiddleware.HeaderName,
+                ResponseTimeMiddleware.HeaderName,
+                ApiVersionHeaderMiddleware.HeaderName));
 });
 
 var app = builder.Build();
@@ -43,19 +56,29 @@ if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
     await app.Services.MigrateDatabaseAsync();
 }
 
-// El manejo global de errores debe registrarse primero para capturar cualquier excepción posterior.
+// Pipeline de middlewares personalizados (10). El orden importa.
+// RequestLogging envuelve a ExceptionMiddleware para registrar el status HTTP final (p. ej. 404, no 200).
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseMiddleware<ExceptionMiddleware>();
+app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseMiddleware<ResponseTimeMiddleware>();
+app.UseMiddleware<RequestCultureMiddleware>();
+app.UseMiddleware<ApiVersionHeaderMiddleware>();
+// CORS antes de middlewares que cortan el pipeline (503/429/415) para que el navegador reciba Access-Control-*.
+app.UseCors("Frontend");
+app.UseMiddleware<MaintenanceModeMiddleware>();
+app.UseMiddleware<RateLimitingMiddleware>();
+app.UseMiddleware<ContentTypeValidationMiddleware>();
 
 // Da un cuerpo en español a los códigos de error que llegan sin contenido (404 de ruta, 405, etc.).
 app.UseStatusCodePages(SpanishProblemResponses.WriteStatusCodeAsync);
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseTaxiAdminSwagger();
 }
 
-app.UseCors("Frontend");
 app.MapControllers();
 
 await app.RunAsync();
