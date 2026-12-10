@@ -57,9 +57,10 @@ if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
 }
 
 // Pipeline de middlewares personalizados (10). El orden importa.
+// RequestLogging envuelve a ExceptionMiddleware para registrar el status HTTP final (p. ej. 404, no 200).
 app.UseMiddleware<CorrelationIdMiddleware>();
-app.UseMiddleware<ExceptionMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
+app.UseMiddleware<ExceptionMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<ResponseTimeMiddleware>();
 app.UseMiddleware<RequestCultureMiddleware>();
