@@ -45,38 +45,14 @@ namespace Infrastructure.Persistence.Migrations
                 column: "Email",
                 unique: true);
 
-            migrationBuilder.InsertData(
-                table: "Users",
-                columns: new[]
-                {
-                    "Id", "CreatedAt", "Email", "FailedLoginAttempts", "IsDeleted", "LockoutEndUtc",
-                    "PasswordHash", "Role", "UpdatedAt"
-                },
-                values: new object[,]
-                {
-                    {
-                        new Guid("90000000-0000-0000-0000-000000000001"),
-                        new DateTime(2026, 11, 1, 8, 0, 0, 0, DateTimeKind.Utc),
-                        "admin@taxiadmin.local",
-                        0,
-                        false,
-                        null,
-                        "argon2id$v=19$m=65536,t=3,p=1$obLD1OX2BxgpOktcbX6PkA==$VjW/i5/wwFkH7E2vJn5IIDrt7IpMbv/JeJVCs1yvAK8=",
-                        "Admin",
-                        new DateTime(2026, 11, 1, 8, 0, 0, 0, DateTimeKind.Utc)
-                    },
-                    {
-                        new Guid("90000000-0000-0000-0000-000000000002"),
-                        new DateTime(2026, 11, 1, 8, 0, 0, 0, DateTimeKind.Utc),
-                        "employee@taxiadmin.local",
-                        0,
-                        false,
-                        null,
-                        "argon2id$v=19$m=65536,t=3,p=1$CRgnNkVUY3KBkKGyw9Tl9g==$kKYV7Cz8cxVr1GoxSzohjTEumvnsRPRpY0YKY5Dtnu8=",
-                        "Employee",
-                        new DateTime(2026, 11, 1, 8, 0, 0, 0, DateTimeKind.Utc)
-                    }
-                });
+            migrationBuilder.Sql("""
+                INSERT INTO "Users" ("Id", "CreatedAt", "Email", "FailedLoginAttempts", "IsDeleted", "LockoutEndUtc", "PasswordHash", "Role", "UpdatedAt")
+                VALUES
+                ('90000000-0000-0000-0000-000000000001', '2026-11-01T08:00:00Z', 'admin@taxiadmin.local', 0, false, NULL,
+                 'argon2id$v=19$m=65536,t=3,p=1$obLD1OX2BxgpOktcbX6PkA==$VjW/i5/wwFkH7E2vJn5IIDrt7IpMbv/JeJVCs1yvAK8=', 'Admin', '2026-11-01T08:00:00Z'),
+                ('90000000-0000-0000-0000-000000000002', '2026-11-01T08:00:00Z', 'employee@taxiadmin.local', 0, false, NULL,
+                 'argon2id$v=19$m=65536,t=3,p=1$CRgnNkVUY3KBkKGyw9Tl9g==$kKYV7Cz8cxVr1GoxSzohjTEumvnsRPRpY0YKY5Dtnu8=', 'Employee', '2026-11-01T08:00:00Z');
+                """);
         }
 
         /// <inheritdoc />
