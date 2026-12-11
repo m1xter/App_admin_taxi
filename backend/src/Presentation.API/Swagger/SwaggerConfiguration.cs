@@ -25,13 +25,16 @@ public static class SwaggerConfiguration
                     API de gestión de flota, socios, conductores y cobranza multi-moneda
                     para líneas de taxi (Frontera / RUTA).
 
-                    ## Autenticación
+                    <details><summary><b>Autenticación</b></summary>
+
                     `POST /api/auth/login` fija cookies **HttpOnly** (`taxi_access`, `taxi_refresh`) con SameSite=Strict.
-                    También puede enviar `Authorization: Bearer` si la cookie no está presente.
+                    El JWT se lee solo de la cookie; el header `Authorization: Bearer` no se acepta.
                     Refresh: `POST /api/auth/refresh`. Logout: `POST /api/auth/logout`.
                     Claims del access token: `sub`, `role`, `exp` (RS256).
+                    </details>
 
-                    ## Formato de errores
+                    <details><summary><b>Formato de errores</b></summary>
+
                     Todos los errores siguen **RFC 7807** (`application/problem+json`) con mensajes en español:
                     - `400` regla de negocio o datos inválidos
                     - `401` sin token o token inválido / credenciales incorrectas
@@ -42,14 +45,15 @@ public static class SwaggerConfiguration
                     - `429` límite de tasa excedido
                     - `503` modo mantenimiento
                     - `500` error interno (detalle genérico)
+                    </details>
 
-                    ## Cabeceras de respuesta
+                    <details><summary><b>Cabeceras de respuesta y enumeraciones</b></summary>
+
                     - `X-Correlation-Id`: identificador de la solicitud
                     - `X-Response-Time-Ms`: duración en milisegundos
                     - `X-Api-Version`: versión publicada de la API
-
-                    ## Enumeraciones
-                    Viajan como **texto camelCase** (por ejemplo `underMaintenance`), no como enteros.
+                    - Las enumeraciones viajan como **texto camelCase** (por ejemplo `underMaintenance`), no como enteros.
+                    </details>
                     """,
                 Contact = new OpenApiContact
                 {
@@ -108,29 +112,13 @@ public static class SwaggerConfiguration
                 Example = new OpenApiString("2026-12-09T19:00:00Z")
             });
 
-            options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+            // El JWT viaja en la cookie HttpOnly taxi_access: se obtiene con POST /api/auth/login.
+            options.AddSecurityDefinition("CookieAuth", new OpenApiSecurityScheme
             {
-                Name = "Authorization",
-                Type = SecuritySchemeType.Http,
-                Scheme = "bearer",
-                BearerFormat = "JWT",
-                In = ParameterLocation.Header,
-                Description = "JWT RS256. Ejemplo: `Bearer eyJhbGciOiJSUzI1NiIs...`"
-            });
-
-            options.AddSecurityRequirement(new OpenApiSecurityRequirement
-            {
-                {
-                    new OpenApiSecurityScheme
-                    {
-                        Reference = new OpenApiReference
-                        {
-                            Type = ReferenceType.SecurityScheme,
-                            Id = "Bearer"
-                        }
-                    },
-                    Array.Empty<string>()
-                }
+                Name = "taxi_access",
+                Type = SecuritySchemeType.ApiKey,
+                In = ParameterLocation.Cookie,
+                Description = "JWT RS256 en cookie HttpOnly. Se fija automaticamente al hacer login."
             });
         });
 
@@ -149,6 +137,29 @@ public static class SwaggerConfiguration
         {
             options.SwaggerEndpoint("/swagger/v1/swagger.json", "Taxi Admin API v1");
             options.DocumentTitle = "Taxi Admin API — Swagger";
+            options.DocExpansion(Swashbuckle.AspNetCore.SwaggerUI.DocExpansion.List);
+            options.HeadContent = """
+                <style>
+                  .swagger-ui .topbar { background: #111827; }
+                  .swagger-ui .info { margin: 24px 0 12px; }
+                  .swagger-ui .info .title { font-size: 28px; }
+                  .swagger-ui .info details { margin: 6px 0; padding: 8px 12px; background: #f3f4f6; border-radius: 6px; }
+                  .swagger-ui .info summary { cursor: pointer; }
+                  .swagger-ui .opblock-tag { font-size: 20px; }
+                  .swagger-ui .markdown code,
+                  .swagger-ui .markdown p code,
+                  .swagger-ui .markdown li code,
+                  .swagger-ui .renderedMarkdown code,
+                  .swagger-ui .renderedMarkdown p code,
+                  .swagger-ui .renderedMarkdown li code {
+                    color: #1f2937 !important;
+                    background: #e5e7eb !important;
+                    font-weight: 500 !important;
+                    padding: 1px 5px !important;
+                    border-radius: 4px !important;
+                  }
+                </style>
+                """;
             options.RoutePrefix = "swagger";
             options.DisplayRequestDuration();
             options.EnableDeepLinking();

@@ -6,12 +6,12 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Presentation.API.Auth;
 
-/// <summary>Registro de autenticación JWT Bearer con RS256, cookies y ClockSkew cero.</summary>
+/// <summary>Autenticación JWT (RS256) transportada solo en cookie HttpOnly, con ClockSkew cero.</summary>
 public static class JwtBearerConfiguration
 {
     /// <summary>
-    /// Configura Authentication + Authorization Bearer validando con la clave pública RSA.
-    /// El access token se lee de la cookie HttpOnly o del header Authorization.
+    /// Configura Authentication + Authorization validando con la clave pública RSA.
+    /// El access token se lee únicamente de la cookie HttpOnly (no se usa el header Authorization).
     /// </summary>
     public static IServiceCollection AddTaxiAdminJwtBearer(
         this IServiceCollection services,
@@ -61,11 +61,15 @@ public static class JwtBearerConfiguration
                 {
                     OnMessageReceived = context =>
                     {
-                        // Prefer cookie HttpOnly; el header Bearer queda para herramientas (Postman/Swagger).
+                        // El JWT se lee unicamente de la cookie HttpOnly; el header Authorization se ignora.
                         if (context.Request.Cookies.TryGetValue(accessCookieName, out var cookieToken)
                             && !string.IsNullOrWhiteSpace(cookieToken))
                         {
                             context.Token = cookieToken;
+                        }
+                        else
+                        {
+                            context.NoResult();
                         }
 
                         return Task.CompletedTask;
