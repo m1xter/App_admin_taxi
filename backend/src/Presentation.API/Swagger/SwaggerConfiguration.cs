@@ -28,7 +28,7 @@ public static class SwaggerConfiguration
                     <details><summary><b>Autenticación</b></summary>
 
                     `POST /api/auth/login` fija cookies **HttpOnly** (`taxi_access`, `taxi_refresh`) con SameSite=Strict.
-                    También puede enviar `Authorization: Bearer` si la cookie no está presente.
+                    El JWT se lee solo de la cookie; el header `Authorization: Bearer` no se acepta.
                     Refresh: `POST /api/auth/refresh`. Logout: `POST /api/auth/logout`.
                     Claims del access token: `sub`, `role`, `exp` (RS256).
                     </details>
@@ -112,29 +112,13 @@ public static class SwaggerConfiguration
                 Example = new OpenApiString("2026-12-09T19:00:00Z")
             });
 
-            options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+            // El JWT viaja en la cookie HttpOnly taxi_access: se obtiene con POST /api/auth/login.
+            options.AddSecurityDefinition("CookieAuth", new OpenApiSecurityScheme
             {
-                Name = "Authorization",
-                Type = SecuritySchemeType.Http,
-                Scheme = "bearer",
-                BearerFormat = "JWT",
-                In = ParameterLocation.Header,
-                Description = "JWT RS256. Ejemplo: `Bearer eyJhbGciOiJSUzI1NiIs...`"
-            });
-
-            options.AddSecurityRequirement(new OpenApiSecurityRequirement
-            {
-                {
-                    new OpenApiSecurityScheme
-                    {
-                        Reference = new OpenApiReference
-                        {
-                            Type = ReferenceType.SecurityScheme,
-                            Id = "Bearer"
-                        }
-                    },
-                    Array.Empty<string>()
-                }
+                Name = "taxi_access",
+                Type = SecuritySchemeType.ApiKey,
+                In = ParameterLocation.Cookie,
+                Description = "JWT RS256 en cookie HttpOnly. Se fija automaticamente al hacer login."
             });
         });
 
